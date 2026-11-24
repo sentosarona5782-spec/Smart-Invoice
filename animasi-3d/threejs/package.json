@@ -1,0 +1,1 @@
+{ "name": "animasi-3d-threejs", "private": true, "dependencies": { "three": "0.169.0" } }
