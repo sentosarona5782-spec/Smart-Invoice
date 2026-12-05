@@ -1,0 +1,276 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- Animasi tutorial footplat cakar ayam kotak 70x70 (9:16). renderFrame(tv) menggambar detik ke-tv video. -->
+<style>
+  html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#dfe9f2;font-family:"DejaVu Sans",Arial,sans-serif}
+  canvas{display:block;position:absolute;left:0;top:0}
+  #top{position:absolute;left:0;right:0;top:0;padding:60px 0 26px;text-align:center;color:#13324d;background:linear-gradient(rgba(223,233,242,.97) 78%,rgba(223,233,242,0))}
+  #brand{display:inline-block;background:#13324d;color:#fff;font-weight:700;font-size:30px;letter-spacing:2px;padding:12px 30px;border-radius:40px}
+  #title{font-size:62px;font-weight:800;margin-top:22px;text-shadow:0 3px 0 #fff}
+  #sub{font-size:38px;font-weight:700;color:#2c5f86;margin-top:6px;text-shadow:0 2px 0 #fff}
+  #step{position:absolute;left:50%;top:1320px;transform:translateX(-50%);background:rgba(19,50,77,.94);color:#fff;
+        font-size:40px;font-weight:700;padding:18px 38px;border-radius:24px;white-space:nowrap}
+  #step b{color:#ffc94a}
+  #subt{z-index:5;position:absolute;left:50px;right:50px;top:1450px;text-align:center;font-size:44px;font-weight:700;color:#fff;line-height:1.42}
+  #subt span{background:rgba(10,20,30,.72);padding:4px 18px;border-radius:12px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+  #handle{position:absolute;left:50%;bottom:80px;transform:translateX(-50%);background:#fff;color:#13324d;
+          font-size:34px;font-weight:700;padding:12px 34px;border-radius:40px;box-shadow:0 6px 20px rgba(0,0,0,.18);white-space:nowrap}
+  .lbl{position:absolute;transform:translate(-50%,-50%);background:#fff;color:#13324d;font-weight:800;font-size:32px;
+       padding:6px 16px;border-radius:14px;box-shadow:0 4px 12px rgba(0,0,0,.28);white-space:nowrap;border:3px solid #13324d}
+  .lbl.red{background:#e0392b;color:#fff;border-color:#fff}
+  .lbl.gold{background:#ffc94a;color:#13324d;border-color:#13324d}
+  .card{position:absolute;left:50%;top:400px;transform:translateX(-50%);background:rgba(255,255,255,.96);border-radius:28px;
+        box-shadow:0 10px 30px rgba(0,0,0,.25);padding:22px 34px;display:flex;gap:26px;align-items:center;color:#13324d;opacity:0}
+  .card .it{text-align:center;font-weight:800}
+  .card .n{font-size:64px;line-height:1}
+  .card .w{font-size:26px;margin-top:6px}
+  .card .sw{width:70px;height:70px;border-radius:14px;margin:0 auto 8px}
+  .card .c{font-size:54px;font-weight:800;color:#8aa0b4}
+  #days .d{width:58px;height:58px;border-radius:50%;background:#d7e3ee;color:#13324d;font-size:30px;font-weight:800;
+           display:flex;align-items:center;justify-content:center}
+  #days .d.on{background:#2f8fd8;color:#fff}
+  #end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+       background:rgba(19,50,77,.9);color:#fff;opacity:0;text-align:center}
+  #end .a{font-size:46px;letter-spacing:3px;color:#ffc94a;font-weight:700}
+  #end .b{font-size:84px;font-weight:800;margin:20px 0}
+  #end .c{font-size:44px;margin-top:10px}
+  #end .d{margin-top:50px;font-size:56px;font-weight:800;background:#25d366;padding:22px 54px;border-radius:50px}
+  #fade{position:absolute;inset:0;background:#fff;opacity:0}
+</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+</head><body>
+<div id="top"><div id="brand">CV GRIYA MITRA SENTOSA</div>
+  <div id="title">Footplat Cakar Ayam Kotak</div><div id="sub">70×70 cm · Besi Ø10 mm</div></div>
+<div id="labels"></div>
+<div class="card" id="mix">
+  <div class="it"><div class="sw" style="background:#8f969c"></div><div class="n">1</div><div class="w">Semen</div></div><div class="c">:</div>
+  <div class="it"><div class="sw" style="background:#e3cf8f"></div><div class="n">2</div><div class="w">Pasir</div></div><div class="c">:</div>
+  <div class="it"><div class="sw" style="background:#7d7468"></div><div class="n">3</div><div class="w">Kerikil</div></div>
+</div>
+<div class="card" id="days" style="flex-direction:column;gap:14px">
+  <div style="font-size:40px;font-weight:800">💧 Siram air <span id="dayn">hari 1</span></div>
+  <div style="display:flex;gap:12px" id="dots"></div>
+</div>
+<div id="step"></div>
+<div id="subt"></div>
+<div id="handle">@jasabangunrumahcirebon</div>
+<div id="end"><div class="a">KONSULTASI GRATIS</div><div class="b">Bangun Rumah<br>Tanpa Ribet</div>
+  <div class="c">Desain · RAB · Bangun</div><div class="d">WA 0877-2187-6818</div>
+  <div class="c" style="margin-top:40px">@jasabangunrumahcirebon</div>
+  <div class="c" style="color:#ffc94a;font-weight:700">CV GRIYA MITRA SENTOSA</div></div>
+<div id="fade"></div>
+<script type="module">
+import * as THREE from 'three';
+const W=1080,H=1920, OFF=0.6;           // narasi mulai 0,6 detik setelah video mulai
+const $=id=>document.getElementById(id);
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(W,H); renderer.setPixelRatio(1); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xdfe9f2);
+const cam=new THREE.PerspectiveCamera(38,W/H,0.05,100); cam.setViewOffset(W,H,0,115,W,H);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a7a6a,1.25));
+const sun=new THREE.DirectionalLight(0xfff1dc,2.3); sun.position.set(-3,6,4); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-3,right:3,top:3,bottom:-3,near:1,far:15}); sun.shadow.bias=-0.0006;
+scene.add(sun);
+
+// ---------- helpers ----------
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.9,...o});
+function box(x0,x1,y0,y1,z0,z1,mat,parent=scene){const m=new THREE.Mesh(new THREE.BoxGeometry(x1-x0,y1-y0,z1-z0),mat);
+  m.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2); m.castShadow=m.receiveShadow=true; parent.add(m); return m;}
+const cl=v=>Math.min(1,Math.max(0,v)), seg=(t,a,b)=>cl((t-a)/(b-a)), lerp=(a,b,k)=>a+(b-a)*k;
+const eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2, back=x=>{const c=1.7;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const pulse=(t,a,b,f=.4)=>Math.min(seg(t,a,a+f),1-seg(t,b-f,b));   // 0→1 di a, 1→0 di b
+function show(m,k){m.visible=k>0.002;}
+
+// ---------- tanah (potongan / cutaway, sisi depan z=+0.45 terbuka) ----------
+const soilM=M(0x8b6a4a), grassM=M(0x7fae5a), soilDark=M(0x6f5238);
+function soil(x0,x1,z0,z1){box(x0,x1,-1.6,-0.03,z0,z1,soilM); box(x0,x1,-0.03,0,z0,z1,grassM);}
+soil(-2.2,-0.45,-2.2,0.45); soil(0.45,2.2,-2.2,0.45); soil(-0.45,0.45,-2.2,-0.45);
+box(-0.45,0.45,-1.6,-1.0,-0.45,0.45,soilM);
+// isi lubang (sebelum digali)
+const pitFill=new THREE.Mesh(new THREE.BoxGeometry(0.9,1,0.9).translate(0,0.5,0),soilDark); pitFill.position.y=-1; pitFill.castShadow=pitFill.receiveShadow=true; scene.add(pitFill);
+const pitGrass=box(-0.45,0.45,-0.03,0.001,-0.45,0.45,grassM);
+// patok & benang
+const woodM=M(0xb07a45), strM=M(0xe8e8e8,{emissive:0x555555}), redM=M(0xe0392b,{emissive:0x401010}), limeM=M(0xffffff,{emissive:0x888888});
+const marking=new THREE.Group(); scene.add(marking);
+for(const [x,z] of [[-1.25,0],[1.25,0],[0,-1.25],[0,0.42]]) box(x-.02,x+.02,-0.1,0.3,z-.02,z+.02,woodM,marking);
+box(-1.25,1.25,0.2,0.206,-0.003,0.003,strM,marking); box(-0.003,0.003,0.2,0.206,-1.25,0.42,strM,marking);
+const asMark=new THREE.Mesh(new THREE.SphereGeometry(0.025,16,12),redM); asMark.position.set(0,0.203,0); marking.add(asMark);
+const outline=new THREE.Group(); scene.add(outline);
+for(const s of [-1,1]){box(-0.46,0.46,0,0.006,s*0.45-0.012,s*0.45+0.012,limeM,outline); box(s*0.45-0.012,s*0.45+0.012,0,0.006,-0.46,0.46,limeM,outline);}
+// pasir & lantai kerja
+const sand=box(-0.45,0.45,-1.0,-0.95,-0.45,0.45,M(0xe3cf8f));
+const lk=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.05,0.9).translate(0,0.025,0),M(0xa3a8ad)); lk.position.y=-0.95; lk.receiveShadow=lk.castShadow=true; scene.add(lk);
+
+// ---------- rangka besi cakar ayam kotak ----------
+const steelM=M(0x4d545b,{metalness:.55,roughness:.42}), tieM=M(0x1d1d1d,{metalness:.3});
+const cage=new THREE.Group(); scene.add(cage);
+function rrect(w,h,r,n=10){ // titik keliling persegi panjang bulat (u,v), mulai tengah bawah, + overlap sambungan
+  const pts=[], hw=w/2, hh=h/2;
+  const corners=[[hw-r,-hh+r,-Math.PI/2],[hw-r,hh-r,0],[-hw+r,hh-r,Math.PI/2],[-hw+r,-hh+r,Math.PI]];
+  pts.push([0,-hh]);
+  for(const [cx,cy,a0] of corners) for(let i=0;i<=n;i++){const a=a0+i/n*Math.PI/2; pts.push([cx+r*Math.cos(a),cy+r*Math.sin(a)]);}
+  pts.push([0,-hh]); pts.push([0.09,-hh]);
+  return pts;}
+function tube(pts3,rad,seg=260){const c=new THREE.CatmullRomCurve3(pts3,false,'centripetal');
+  const g=new THREE.TubeGeometry(c,seg,rad,6,false); const m=new THREE.Mesh(g,steelM); m.castShadow=true; m.userData.n=seg; return m;}
+function drawK(m,k){m.geometry.setDrawRange(0,Math.floor(cl(k)*m.userData.n)*36); show(m,k);}
+const POS=[-0.288,-0.144,0,0.144,0.288];
+const xLoops=POS.map((z,i)=>{const p=rrect(0.6,0.2,0.03); const m=tube(p.map(([u,v],j)=>new THREE.Vector3(u,-0.75+v,z+(j>=p.length-2?0.013:0))),0.006); cage.add(m); return m;});
+const zLoops=POS.map((x,i)=>{const p=rrect(0.6,0.176,0.03); const m=tube(p.map(([u,v],j)=>new THREE.Vector3(x+(j>=p.length-2?0.013:0),-0.75+v,u)),0.006); cage.add(m); return m;});
+const ties=[]; const tieG=new THREE.SphereGeometry(0.011,10,8);
+for(const yy of [-0.844,-0.656]) for(const x of POS) for(const z of POS){const m=new THREE.Mesh(tieG,tieM); m.position.set(x,yy,z); cage.add(m); ties.push(m);}
+// besi lurus contoh (sebelum ditekuk), 170 cm
+const straight=new THREE.Mesh(new THREE.CylinderGeometry(0.006,0.006,1.7,8).rotateZ(Math.PI/2),steelM); straight.position.set(0,-0.75,0.288); straight.castShadow=true; cage.add(straight);
+// kolom stek 4 Ø10 + sengkang Ø8
+const colBars=[]; for(const [sx,sz] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+  const bx=sx*0.05,bz=sz*0.05,f=0.30/Math.SQRT2; const y0=-0.826;
+  const pts=[new THREE.Vector3(bx+sx*f,y0,bz+sz*f),new THREE.Vector3(bx+sx*f*0.5,y0,bz+sz*f*0.5),new THREE.Vector3(bx+sx*0.02,y0,bz+sz*0.02),
+    new THREE.Vector3(bx,y0+0.025,bz),new THREE.Vector3(bx,y0+0.2,bz)];
+  for(let y=y0+0.4;y<=0.96;y+=0.2) pts.push(new THREE.Vector3(bx,y,bz));
+  const m=tube(pts,0.0062,200); cage.add(m); colBars.push(m);}
+const stirrups=[]; for(let y=-0.55;y<=0.87;y+=0.15){const p=rrect(0.12,0.12,0.015,6);
+  const m=tube(p.map(([u,v],j)=>new THREE.Vector3(u,y+(j>=p.length-2?0.008:0),v)),0.0045,120); m.rotation.y=Math.PI/4*0; cage.add(m); stirrups.push(m);}
+const colTies=[]; for(const [sx,sz] of [[-1,-1],[1,-1],[1,1],[-1,1]]) for(const yy of [-0.82,-0.656]){const m=new THREE.Mesh(tieG,tieM); m.position.set(sx*0.05,yy,sz*0.05); m.scale.setScalar(1.3); cage.add(m); colTies.push(m);}
+
+// ---------- tahu beton, bekisting, waterpass ----------
+const tahuM=M(0xb9bdc1); const tahu=[[-0.2,-0.2],[0.2,-0.2],[0.2,0.2],[-0.2,0.2],[0,0]].map(([x,z])=>box(x-.025,x+.025,-0.9,-0.85,z-.025,z+.025,tahuM));
+const bekM=M(0xc28a50), bekFrontM=M(0xc28a50,{transparent:true,opacity:.3,depthWrite:false});
+const bek=[ // [mesh, arah keluar]
+  [box(-0.375,0.375,-0.9,-0.6,-0.375,-0.35,bekM),[0,0,-1]], [box(-0.375,-0.35,-0.9,-0.6,-0.35,0.35,bekM),[-1,0,0]],
+  [box(0.35,0.375,-0.9,-0.6,-0.35,0.35,bekM),[1,0,0]], [box(-0.375,0.375,-0.9,-0.6,0.35,0.375,bekFrontM),[0,0,1]]];
+bek.forEach(([m])=>m.userData.p=m.position.clone()); bek[3][0].castShadow=false;
+const level=new THREE.Group(); scene.add(level);
+box(-0.02,0.02,-0.2,0.4,-0.015,0.015,M(0xf2c230),level); const bub=box(-0.012,0.012,0.08,0.13,0.014,0.02,M(0x7ee06a,{emissive:0x2a6a20}),level);
+level.position.set(0.105,0,0.0);
+// ---------- beton ----------
+const conM=M(0xa9abad,{transparent:true,opacity:1}); const con=new THREE.Mesh(new THREE.BoxGeometry(0.7,0.3,0.7).translate(0,0.15,0),conM);
+con.position.y=-0.9; con.castShadow=con.receiveShadow=true; scene.add(con);
+const pour=new THREE.Mesh(new THREE.CylinderGeometry(0.022,0.03,1,12).translate(0,0.5,0),M(0x9a9c9e)); scene.add(pour);
+const rod=new THREE.Mesh(new THREE.CylinderGeometry(0.007,0.007,0.9,8),M(0x30353a,{metalness:.5})); scene.add(rod);
+const drops=[]; for(let i=0;i<28;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(0.012,8,6),M(0x3aa0f0,{emissive:0x1050a0})); m.userData.s=[(Math.sin(i*12.9)*.5)*0.6,(Math.cos(i*7.3)*.5)*0.6,(i*0.137)%1]; scene.add(m); drops.push(m);}
+const backM=M(0x8b6a4a,{transparent:true,opacity:1}); const backfill=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.6,0.9).translate(0,0.3,0),backM);
+backfill.position.y=-0.6; backfill.receiveShadow=true; scene.add(backfill);
+const backGrass=box(-0.45,0.45,-0.002,0.004,-0.45,0.45,M(0x9b7a55));
+
+// ---------- label (HTML yang mengikuti posisi 3D) ----------
+const LBL=[];
+function L(txt,t0,t1,pos,cls=''){const d=document.createElement('div'); d.className='lbl '+cls; d.innerHTML=txt; $('labels').appendChild(d); LBL.push({d,t0,t1,pos});}
+let LIFT=0;
+const C=(x,y,z)=>()=>new THREE.Vector3(x,y+LIFT,z), P=(x,y,z)=>()=>new THREE.Vector3(x,y,z);
+L('Kolom',9.6,16.8,P(0.32,0.55,0)); L('Footplat 70×70',10.3,16.8,P(0,-0.75,0.5),'gold'); L('Tanah keras',11,16.8,P(-0.62,-1.3,0.45));
+L('⬇ Beban rumah',12,16.8,P(0,1.35,0),'red');
+L('As kolom',19,23.5,P(0,0.36,0),'red'); L('Galian 90×90 cm',21.5,29.8,P(0.15,0.12,0.55)); L('Dalam 100 cm',24.6,29.8,P(-0.36,-0.55,0.45),'gold');
+L('Pasir 5 cm',32.9,37.5,P(0.22,-0.975,0.47)); L('Lantai kerja 5 cm',35.2,40.4,P(-0.12,-0.925,0.47),'gold');
+L('Besi Ø10 · ±170 cm',44,47.6,C(0,-0.66,0.30)); L('Kotak 60 × 20 cm',48.6,52.4,C(0,-0.58,0.30),'gold');
+L('5 kotak · jarak 15 cm',53.4,58.6,C(0,-0.5,0),''); L('5 kotak menyilang',56.6,59.0,C(0.15,-0.95,0.32),'gold');
+L('Kawat bendrat',59.4,61.4,C(0.144,-0.6,0.144),'red'); L('Rangka 60×60×20 cm',62,67.8,C(0,-0.5,0),'gold');
+L('Besi kolom 4 Ø10',71.8,77.4,C(0.1,0.6,0)); L('Kaki tekuk 30 cm',74.6,79.8,C(0.25,-0.95,0.25),'gold'); L('Ikat ke anyaman',77.6,80,C(-0.05,-0.62,0.06),'red');
+L('Sengkang Ø8 · jarak 15 cm',80.2,86,C(0.16,0.2,0),'gold'); L('Kolom 15×15 cm',83.4,86,C(-0.2,0.7,0));
+L('Tahu beton 5 cm',88.2,92.8,P(0.2,-0.8,0.32),'gold'); L('Bekisting 70×70×30',91,95.5,P(0,-0.52,0.42)); L('Selimut beton 5 cm',95,98.2,P(0.33,-0.62,0.42),'red');
+L('Tegak lurus ✔',98.3,101.2,P(0.2,0.25,0),'gold');
+L('Tusuk-tusuk',110,112.4,P(0.15,-0.35,0.1),'red'); L('± 1,5 sak semen / titik',113.2,116.8,P(0,-0.5,0.4),'gold');
+L('Buka bekisting',122.6,124.3,P(0,-0.45,0.42)); L('Timbun & padatkan',124.4,127.9,P(0,-0.05,0.45),'gold');
+
+// ---------- subtitle (waktu narasi) ----------
+const SUB=[[0,1.95,'Mau bikin pondasi footplat yang kuat?'],[1.95,6.34,'Yuk, kita bikin footplat cakar ayam kotak ukuran 70 × 70 cm,'],[6.34,7.9,'pakai besi 10 mm.'],
+[8.98,11.95,'Footplat itu pondasi telapak di bawah setiap kolom.'],[11.95,16.8,'Tugasnya menyebarkan beban rumah ke tanah, biar bangunan nggak turun atau retak.'],
+[17.59,21.14,'Langkah pertama, tandai titik as kolom pakai benang dan patok.'],[21.14,25.68,'Lalu gali lubang 90 × 90 cm, dalamnya 1 meter.'],[25.68,29.8,'Lebihkan sedikit dari ukuran footplat, supaya ada ruang buat kerja.'],
+[30.62,32.91,'Langkah kedua, ratakan dasar galian.'],[32.91,37.55,'Isi pasir 5 cm, padatkan, lalu cor lantai kerja setebal 5 cm.'],[37.55,40.4,'Ini biar besi nggak langsung kena tanah.'],
+[41.22,43.89,'Langkah ketiga, bikin rangka cakar ayam kotak.'],[43.89,47.38,'Potong besi 10 mm sekitar 170 cm,'],[47.38,51.0,'lalu tekuk jadi kotak ukuran 60 × 20 cm.'],[51.0,52.18,'Bikin sepuluh kotak.'],
+[52.18,55.79,'Berdirikan lima kotak berjajar dengan jarak 15 cm,'],[55.79,58.75,'lalu masukkan lima kotak lainnya secara menyilang.'],[58.75,61.36,'Ikat setiap persilangan pakai kawat bendrat.'],
+[61.36,65.62,'Hasilnya rangka kotak 60 × 60 cm, tinggi 20 cm,'],[65.62,68.0,'dengan anyaman di bawah dan di atas.'],
+[68.78,71.77,'Langkah keempat, pasang besi kolom di tengah rangka.'],[71.77,73.93,'Pakai empat batang besi 10 mm,'],[73.93,77.5,'kakinya ditekuk 30 cm dan diikat ke anyaman bawah,'],[77.5,79.96,'lalu ikat juga ke anyaman atas biar kokoh.'],
+[79.96,83.24,'Pasang sengkang besi 8 mm tiap 15 cm,'],[83.24,86.2,'untuk kolom ukuran 15 × 15 cm.'],
+[86.95,90.35,'Langkah kelima, ganjal rangka pakai tahu beton 5 cm.'],[90.35,94.51,'Pasang bekisting 70 × 70 cm, tinggi 30 cm,'],[94.51,97.25,'supaya semua besi terbungkus beton 5 cm.'],[97.25,101.3,'Cek kolom harus tegak lurus pakai waterpass atau unting-unting.'],
+[102.04,103.89,'Langkah keenam, cor betonnya.'],[103.89,107.91,'Campuran 1 semen, 2 pasir, 3 kerikil, airnya secukupnya,'],[107.91,109.69,'jangan terlalu encer. Tuang,'],[109.69,112.93,'tusuk-tusuk supaya nggak ada rongga, lalu ratakan.'],[112.93,116.8,'Satu footplat butuh kira-kira 1,5 sak semen.'],
+[117.58,119.47,'Langkah terakhir, rawat betonnya.'],[119.47,122.49,'Siram air rutin selama 7 hari biar nggak retak.'],[122.49,127.9,'Setelah beton cukup keras, buka bekisting dan timbun kembali tanahnya sambil dipadatkan.'],
+[128.77,130.47,'Mau bangun rumah tanpa ribet?'],[130.47,133.28,'Konsultasi gratis bareng CV Griya Mitra Sentosa.'],[133.28,138.6,'Hubungi kami di WhatsApp yang ada di layar, dan follow untuk tips bangun rumah lainnya!']];
+const STEPS=[[0,''],[8.98,'Apa itu <b>footplat</b>?'],[17.59,'<b>1</b> · Marking & galian 90×90×100'],[30.62,'<b>2</b> · Pasir 5 cm + lantai kerja 5 cm'],
+ [41.22,'<b>3</b> · Rangka kotak 60×60×20 · Ø10-15'],[68.78,'<b>4</b> · Besi kolom 4Ø10 · sengkang Ø8-15'],[86.95,'<b>5</b> · Tahu beton · bekisting · cek tegak'],
+ [102.04,'<b>6</b> · Cor beton 1 : 2 : 3'],[117.58,'<b>7</b> · Rawat 7 hari & timbun'],[128.77,'']];
+for(let i=1;i<=7;i++){const d=document.createElement('div'); d.className='d'; d.textContent=i; $('dots').appendChild(d);}
+
+// ---------- kamera ----------
+const CAMS=[ // t, target, jarak, azimut, elevasi, putaran/detik, cut
+ [0,[0,0.75,0],4.3,0.35,0.48,0.2,1],[8.98,[0,-0.08,0],5.9,0.5,0.24,0.015,1],[17.59,[0,-0.3,0],5.6,0.55,0.58,0.012,1],[23.5,[0,-0.45,0],4.7,0.5,0.5,0.01],
+ [30.62,[0,-0.9,0.1],3.3,0.4,0.6,0.01],[41.22,[0,0.42,0.12],3.0,0.25,0.3,0.0],[52.0,[0,0.4,0],3.0,0.55,0.5,0.02],[61.4,[0,0.4,0],2.8,0.6,0.55,0.16],
+ [68.78,[0,1.05,0],4.8,0.5,0.28,0.02],[86.95,[0,-0.25,0],4.4,0.45,0.42,0.01],[94.5,[0,-0.68,0],2.7,0.32,0.42,0.0],[97.6,[0,0.0,0],4.6,0.5,0.32,0.01],
+ [102.04,[0,-0.7,0],3.3,0.4,0.55,0.01],[117.58,[0,-0.3,0],4.5,0.5,0.45,0.01],[128.77,[0,0.1,0],6.0,0.5,0.5,0.12]];
+function camState(i,t){const c=CAMS[i]; return {tg:c[1],d:c[2],az:c[3]+c[5]*(t-c[0]),el:c[4]};}
+function camAt(t){let i=0; for(let j=0;j<CAMS.length;j++) if(t>=CAMS[j][0]) i=j;
+  const cur=camState(i,t); if(i===0||CAMS[i][6]) return cur;
+  const prev=camState(i-1,CAMS[i][0]), k=eio(seg(t,CAMS[i][0],CAMS[i][0]+1.8));
+  return {tg:cur.tg.map((v,j)=>lerp(prev.tg[j],v,k)),d:lerp(prev.d,cur.d,k),az:lerp(prev.az,cur.az,k),el:lerp(prev.el,cur.el,k)};}
+
+// ---------- timeline ----------
+window.renderFrame=function(tv){
+  const t=tv-OFF;
+  const hero=t<8.98, intro=t>=8.98&&t<17.59;
+  // nilai default: keadaan sesuai urutan kerja
+  let dig=eio(seg(t,23,28.5)), mk=pulse(t,17.9,29.6), ol=pulse(t,21.3,25.2), sandK=eio(seg(t,32.6,34.2)), lkK=eio(seg(t,35,37.2));
+  let straightK=pulse(t,43.9,48.3,.3), demoK=seg(t,47.7,50.6);
+  let xk=POS.map((_,i)=>i===4?seg(t,47.7,50.6):eio(seg(t,52.4+i*0.75,53.3+i*0.75)));
+  let zk=POS.map((_,i)=>eio(seg(t,55.8+i*0.55,56.7+i*0.55)));
+  let tieK=ties.map((_,i)=>back(seg(t,58.9+i*0.045,59.3+i*0.045)));
+  let colK=colBars.map((_,i)=>seg(t,72+i*0.35,74.3+i*0.35)), stK=stirrups.map((_,i)=>back(seg(t,80+i*0.25,80.5+i*0.25)));
+  let ctK=colTies.map((_,i)=>back(seg(t,76+i*0.35,76.4+i*0.35)));
+  let tahuK=tahu.map((_,i)=>back(seg(t,88+i*0.25,88.5+i*0.25)));
+  let lift=1.15*(1-eio(seg(t,89.8,93.2))); if(t<41) lift=1.15;
+  let bekK=eio(seg(t,90.6,93.6)), bekOut=eio(seg(t,122.6,124.2)), levK=pulse(t,97.6,101.4);
+  let conH=eio(seg(t,108.8,111.2)), conOp=1, pourK=pulse(t,108.6,110.9,.25), rodK=pulse(t,110.5,112.9,.3);
+  let waterK=pulse(t,119.2,122.6,.3), backK=eio(seg(t,124.3,127.6)), backOp=1;
+  if(hero){ dig=0; mk=0; ol=0; sandK=lkK=0; straightK=0; demoK=1; xk=xk.map(()=>1); zk=zk.map(()=>1); tieK=tieK.map(()=>1);
+    colK=colK.map(()=>1); stK=stK.map(()=>1); ctK=ctK.map(()=>1); tahuK=tahuK.map(()=>0); lift=0.95; bekK=0; levK=0; conH=0; backK=0; }
+  if(intro){ dig=1; mk=0; ol=0; sandK=lkK=1; straightK=0; demoK=1; xk=xk.map(()=>1); zk=zk.map(()=>1); tieK=tieK.map(()=>1);
+    colK=colK.map(()=>1); stK=stK.map(()=>1); ctK=ctK.map(()=>1); tahuK=tahuK.map(()=>1); lift=0; bekK=0; bekOut=0; levK=0; conH=1; conOp=0.5; backK=1; backOp=0.35; pourK=rodK=waterK=0; }
+  LIFT=lift;
+  // tanah & galian
+  pitFill.scale.y=Math.max(1-dig,1e-3); show(pitFill,1-dig); show(pitGrass,dig<0.02?1:0);
+  marking.visible=mk>0.01; marking.scale.set(1,Math.max(back(cl(mk*1.5)),1e-3),1); asMark.scale.setScalar(1+0.35*Math.sin(t*6)*(t<23.5?1:0));
+  outline.visible=ol>0.01&&dig<0.97;
+  sand.position.y=-0.975+(1-sandK)*0.9; show(sand,sandK); lk.scale.y=Math.max(lkK,1e-3); show(lk,lkK);
+  // rangka
+  cage.position.y=lift;
+  straight.visible=straightK>0.01; straight.scale.set(Math.max(eio(cl(straightK*1.2)),1e-3),1,1);
+  xLoops.forEach((m,i)=>{ if(i===4){drawK(m,demoK);} else {m.geometry.setDrawRange(0,Infinity); show(m,xk[i]); m.position.y=(1-xk[i])*0.5;} });
+  zLoops.forEach((m,i)=>{m.geometry.setDrawRange(0,Infinity); show(m,zk[i]); m.position.x=(1-zk[i])*(i%2?-0.9:0.9);});
+  ties.forEach((m,i)=>{show(m,tieK[i]); m.scale.setScalar(Math.max(tieK[i],1e-3));});
+  colBars.forEach((m,i)=>drawK(m,colK[i])); stirrups.forEach((m,i)=>{m.geometry.setDrawRange(0,Infinity); show(m,stK[i]); m.scale.set(Math.max(stK[i],1e-3),1,Math.max(stK[i],1e-3));});
+  colTies.forEach((m,i)=>{show(m,ctK[i]); m.scale.setScalar(1.3*Math.max(ctK[i],1e-3));});
+  tahu.forEach((m,i)=>{show(m,tahuK[i]); m.scale.setScalar(Math.max(tahuK[i],1e-3));});
+  // bekisting
+  bek.forEach(([m,dir],i)=>{const k=bekK*(1-bekOut); show(m,k); m.position.set(m.userData.p.x+dir[0]*(1-bekK)*0.5,m.userData.p.y+bekOut*0.6,m.userData.p.z+dir[2]*(1-bekK)*0.5);
+    m.material.transparent=true; m.material.opacity=(i===3?0.3:1)*cl(k*1.4); m.material.depthWrite=i!==3&&k>0.99;});
+  level.visible=levK>0.01; level.position.y=-0.15+(1-eio(levK))*0.4; bub.position.x=0.006*Math.sin(t*3)*Math.max(0,1-seg(t,98.6,99.8));
+  // beton
+  con.scale.y=Math.max(conH,1e-3); show(con,conH); conM.opacity=conOp; conM.transparent=conOp<1; conM.depthWrite=conOp>=1;
+  conM.color.setHex(waterK>0.05||(t>119&&t<128)?0x8f9294:0xa9abad);
+  const topY=-0.9+0.3*conH;
+  pour.visible=pourK>0.01; pour.position.set(-0.12,topY,0.05); pour.scale.set(Math.max(pourK,1e-3),0.9,Math.max(pourK,1e-3));
+  rod.visible=rodK>0.01; rod.position.set(0.15+0.08*Math.sin(t*1.3),topY+0.25+0.12*Math.abs(Math.sin(t*7)),0.12);
+  drops.forEach(m=>{const [x,z,ph]=m.userData.s; const f=(t*1.4+ph)%1; m.visible=waterK>0.05; m.position.set(x,lerp(0.5,topY,f),z);});
+  backfill.scale.y=Math.max(backK,1e-3); show(backfill,backK); backM.opacity=backOp; backM.transparent=backOp<1; backM.depthWrite=backOp>=1;
+  show(backGrass,backK>0.995&&!intro?1:0);
+  // kamera
+  const c=camAt(t), tg=new THREE.Vector3(...c.tg);
+  cam.position.set(tg.x+c.d*Math.cos(c.el)*Math.sin(c.az),tg.y+c.d*Math.sin(c.el),tg.z+c.d*Math.cos(c.el)*Math.cos(c.az)); cam.lookAt(tg);
+  cam.updateMatrixWorld(); renderer.render(scene,cam);
+  // label
+  for(const l of LBL){const k=pulse(t,l.t0,l.t1,.3); if(k<=0.01){l.d.style.display='none';continue;}
+    const p=l.pos().project(cam); l.d.style.display='block'; l.d.style.left=((p.x+1)/2*W)+'px'; l.d.style.top=((1-p.y)/2*H-115)+'px';
+    l.d.style.opacity=k; l.d.style.transform=`translate(-50%,-50%) scale(${0.7+0.3*back(k)})`;}
+  // kartu
+  $('mix').style.opacity=pulse(t,103.9,109.4,.35);
+  const dk=pulse(t,119.2,122.7,.35); $('days').style.opacity=dk; const day=Math.min(7,1+Math.floor(seg(t,119.5,122.2)*7));
+  $('dayn').textContent='hari '+day; [...$('dots').children].forEach((d,i)=>d.className='d'+(i<day?' on':''));
+  // teks
+  let s=''; for(const [a,txt] of STEPS) if(t>=a) s=txt; $('step').innerHTML=s; $('step').style.display=s?'block':'none';
+  let sub=''; for(const [a,b,txt] of SUB) if(t>=a&&t<b) sub=txt; $('subt').innerHTML=sub?`<span>${sub}</span>`:'';
+  $('top').style.opacity=1-seg(t,128.4,129.2);
+  $('end').style.opacity=eio(seg(t,128.6,129.6));
+  $('fade').style.opacity=Math.max(1-Math.abs(t-8.98)/0.35,1-Math.abs(t-17.59)/0.35,0)*0.95;
+  return true;
+};
+window.ready=true;
+</script></body></html>
