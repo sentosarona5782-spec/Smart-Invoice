@@ -1,0 +1,5 @@
+node_modules/
+*.png
+video_raw.mp4
+music.wav
+sfx.wav

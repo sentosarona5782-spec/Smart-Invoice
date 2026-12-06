@@ -1,0 +1,127 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- Animasi merakit cakar ayam kotak besi Ø10 (9:16, ±31 detik, tanpa narasi). Waktu kejadian dari events.json (dipakai juga oleh sfx.py) -->
+<style>
+  html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#e9edf0;font-family:"DejaVu Sans",Arial,sans-serif}
+  canvas{display:block;position:absolute;left:0;top:0}
+  #top{position:absolute;left:0;right:0;top:0;padding:70px 0 40px;text-align:center;color:#1d2b3a;
+       background:linear-gradient(rgba(233,237,240,.96) 80%,rgba(233,237,240,0))}
+  #title{font-size:66px;font-weight:800}
+  #sub{font-size:40px;font-weight:700;color:#3a6a8f;margin-top:8px}
+  #step{position:absolute;left:50%;top:1400px;transform:translateX(-50%);background:rgba(29,43,58,.94);color:#fff;
+        font-size:52px;font-weight:800;padding:22px 48px;border-radius:28px;white-space:nowrap}
+  #step b{color:#ffc94a}
+  #prog{position:absolute;left:50%;top:1540px;transform:translateX(-50%);display:flex;gap:16px}
+  #prog .d{width:26px;height:26px;border-radius:50%;background:#c3ccd4}
+  #prog .d.on{background:#f0a020}
+  .lbl{position:absolute;transform:translate(-50%,-50%);background:#fff;color:#1d2b3a;font-weight:800;font-size:36px;
+       padding:8px 20px;border-radius:16px;box-shadow:0 4px 12px rgba(0,0,0,.28);white-space:nowrap;border:3px solid #1d2b3a}
+  .lbl.gold{background:#ffc94a}
+  .lbl.red{background:#e0392b;color:#fff;border-color:#fff}
+  .lbl.green{background:#2fa65a;color:#fff;border-color:#fff}
+  #done{position:absolute;left:50%;top:1250px;transform:translate(-50%,-50%);font-size:84px;font-weight:900;color:#fff;background:#2fa65a;
+        padding:16px 50px;border-radius:30px;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;white-space:nowrap}
+</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+</head><body>
+<div id="top"><div id="title">Merakit Cakar Ayam Kotak</div><div id="sub">Besi Ø10 mm · 60 × 60 × 20 cm</div></div>
+<div id="labels"></div>
+<div id="step"></div><div id="prog"></div>
+<div id="done">SELESAI ✔</div>
+<script type="module">
+import * as THREE from 'three';
+const W=1080,H=1920; const $=id=>document.getElementById(id);
+const E=await (await fetch('events.json')).json();
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(W,H); renderer.setPixelRatio(1); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xe9edf0);
+const cam=new THREE.PerspectiveCamera(38,W/H,0.05,100); cam.setViewOffset(W,H,0,60,W,H);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a8a8a,1.25));
+const sun=new THREE.DirectionalLight(0xfff1dc,2.3); sun.position.set(-2,5,3); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-2,right:2,top:2,bottom:-2,near:1,far:12}); sun.shadow.bias=-0.0005; scene.add(sun);
+const cl=v=>Math.min(1,Math.max(0,v)), seg=(t,a,b)=>cl((t-a)/(b-a)), lerp=(a,b,k)=>a+(b-a)*k;
+const eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2, back=x=>{const c=1.7;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const pulse=(t,a,b,f=.3)=>Math.min(seg(t,a,a+f),1-seg(t,b-f,b));
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.85,...o});
+const show=(m,k)=>{m.visible=k>0.002;};
+// lantai kerja (beton) + garis petak
+const floorTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#b9bcbf';g.fillRect(0,0,256,256);
+  for(let i=0;i<2500;i++){g.fillStyle=`rgba(${Math.random()<.5?60:255},${Math.random()<.5?60:255},${Math.random()<.5?60:255},0.05)`;g.fillRect(Math.random()*256,Math.random()*256,2,2);}
+  g.strokeStyle='rgba(0,0,0,.12)';g.lineWidth=2;g.strokeRect(0,0,256,256);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(8,8);t.colorSpace=THREE.SRGBColorSpace;return t;})();
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(12,12),M(0xffffff,{map:floorTex})); floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; scene.add(floor);
+
+// ---------- rangka ----------
+const steelM=M(0x4d545b,{metalness:.55,roughness:.42}), tieM=M(0x1d1d1d,{metalness:.3});
+function rrect(w,h,r,n=10){const pts=[],hw=w/2,hh=h/2;const cs=[[hw-r,-hh+r,-Math.PI/2],[hw-r,hh-r,0],[-hw+r,hh-r,Math.PI/2],[-hw+r,-hh+r,Math.PI]];
+  pts.push([0,-hh]); for(const [cx,cy,a0] of cs) for(let i=0;i<=n;i++){const a=a0+i/n*Math.PI/2; pts.push([cx+r*Math.cos(a),cy+r*Math.sin(a)]);}
+  pts.push([0,-hh]); pts.push([0.09,-hh]); return pts;}
+function tube(p3,rad,seg=260){const g=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p3,false,'centripetal'),seg,rad,6,false); const m=new THREE.Mesh(g,steelM); m.castShadow=true; m.userData.n=seg; return m;}
+function drawK(m,k){m.geometry.setDrawRange(0,Math.floor(cl(k)*m.userData.n)*36); show(m,k);}
+const cage=new THREE.Group(); scene.add(cage);
+const POS=[-0.288,-0.144,0,0.144,0.288], CY=0.1;
+const xLoops=POS.map(z=>{const p=rrect(0.6,0.2,0.03); const m=tube(p.map(([u,v],j)=>new THREE.Vector3(u,CY+v,z+(j>=p.length-2?0.013:0))),0.006); cage.add(m); return m;});
+const zLoops=POS.map(x=>{const p=rrect(0.6,0.176,0.03); const m=tube(p.map(([u,v],j)=>new THREE.Vector3(x+(j>=p.length-2?0.013:0),CY+v,u)),0.006); cage.add(m); return m;});
+const tieG=new THREE.SphereGeometry(0.011,10,8); const ties=[];
+for(const yy of [CY-0.094,CY+0.094]) for(const x of POS) for(const z of POS){const m=new THREE.Mesh(tieG,tieM); m.position.set(x,yy,z); cage.add(m); ties.push(m);}
+// besi lurus + potongan sisa + percikan gerinda
+const bar=new THREE.Mesh(new THREE.CylinderGeometry(0.006,0.006,1.7,8).rotateZ(Math.PI/2),steelM); bar.castShadow=true; scene.add(bar);
+const off=new THREE.Mesh(new THREE.CylinderGeometry(0.006,0.006,0.12,8).rotateZ(Math.PI/2),steelM); off.castShadow=true; scene.add(off);
+const disc=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,0.006,24).rotateX(Math.PI/2),M(0x8a3b2a,{metalness:.3})); scene.add(disc);
+const sparks=[]; for(let i=0;i<40;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(0.004,6,4),new THREE.MeshBasicMaterial({color:0xffb030})); m.userData.r=[Math.random(),Math.random(),Math.random()]; scene.add(m); sparks.push(m);}
+// kolom 4 Ø10 + sengkang Ø8
+const colBars=[]; for(const [sx,sz] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const bx=sx*0.05,bz=sz*0.05,f=0.30/Math.SQRT2,y0=CY-0.076;
+  const pts=[new THREE.Vector3(bx+sx*f,y0,bz+sz*f),new THREE.Vector3(bx+sx*f*0.5,y0,bz+sz*f*0.5),new THREE.Vector3(bx+sx*0.02,y0,bz+sz*0.02),new THREE.Vector3(bx,y0+0.025,bz),new THREE.Vector3(bx,y0+0.2,bz)];
+  for(let y=y0+0.4;y<=1.62;y+=0.2) pts.push(new THREE.Vector3(bx,y,bz)); const m=tube(pts,0.0062,200); cage.add(m); colBars.push(m);}
+const NS=E.stirrups[2]; const stir=[]; for(let i=0;i<NS;i++){const y=0.32+i*0.15; const p=rrect(0.12,0.12,0.015,6);
+  const m=tube(p.map(([u,v],j)=>new THREE.Vector3(u,y+(j>=p.length-2?0.008:0),v)),0.0045,120); cage.add(m); stir.push(m);}
+const colTies=[]; for(const [sx,sz] of [[-1,-1],[1,-1],[1,1],[-1,1]]) for(const yy of [CY-0.07,CY+0.094]){const m=new THREE.Mesh(tieG,tieM); m.position.set(sx*0.05,yy,sz*0.05); m.scale.setScalar(1.3); cage.add(m); colTies.push(m);}
+
+// ---------- label ----------
+const LBL=[]; function L(txt,t0,t1,x,y,z,cls=''){const d=document.createElement('div'); d.className='lbl '+cls; d.innerHTML=txt; $('labels').appendChild(d); LBL.push({d,t0,t1,p:new THREE.Vector3(x,y,z)});}
+L('Potong ± 170 cm',2.2,4.1,0,0.16,0.3,'gold'); L('Tekuk kotak 60 × 20 cm',4.5,7.5,0,0.36,0.3,'gold');
+L('Jarak 15 cm',8.0,10.2,0,0.34,0,''); L('Pasang menyilang',10.6,13.4,0.2,0.36,0.3,'gold');
+L('Ikat kawat bendrat',14.0,17.6,0.144,0.3,0.144,'red'); L('Besi kolom 4 Ø10',18.4,21.6,0.12,1.2,0); L('Kaki tekuk 30 cm',19.2,22.0,0.27,0.05,0.27,'gold');
+L('Sengkang Ø8 · jarak 15 cm',23.0,26.6,0.2,0.9,0,'gold'); L('Rangka 60×60×20 + kolom',27.4,31,0,1.8,0,'green');
+const STEPS=[[0,''],[1.3,'<b>1</b> · Potong besi'],[4.2,'<b>2</b> · Tekuk kotak'],[7.7,'<b>3</b> · Susun 5 + 5'],[13.9,'<b>4</b> · Ikat kawat'],[18.1,'<b>5</b> · Pasang besi kolom'],[22.7,'<b>6</b> · Pasang sengkang'],[27.0,'']];
+for(let i=0;i<6;i++){const d=document.createElement('div'); d.className='d'; $('prog').appendChild(d);}
+// ---------- kamera ----------
+const CAMS=[[0,[0,0.12,0.3],2.4,0.15,0.18,0.0],[4.0,[0,0.12,0.25],1.8,0.25,0.3,0.0],[7.5,[0,0.1,0],2.1,0.45,0.55,0.03],[13.8,[0,0.1,0],1.7,0.6,0.62,0.04],
+ [17.9,[0,0.8,0],4.2,0.5,0.22,0.02],[22.5,[0,0.85,0],3.9,0.6,0.2,0.03],[27.0,[0,0.75,0],4.4,0.75,0.26,0.35]];
+function cs(i,t){const c=CAMS[i]; return {tg:c[1],d:c[2],az:c[3]+c[5]*(t-c[0]),el:c[4]};}
+function camAt(t){let i=0; CAMS.forEach((c,j)=>{if(t>=c[0])i=j;}); const cur=cs(i,t); if(i===0) return cur;
+  const p=cs(i-1,CAMS[i][0]), k=eio(seg(t,CAMS[i][0],CAMS[i][0]+1.0));
+  return {tg:cur.tg.map((v,j)=>lerp(p.tg[j],v,k)),d:lerp(p.d,cur.d,k),az:lerp(p.az,cur.az,k),el:lerp(p.el,cur.el,k)};}
+
+window.renderFrame=function(t){
+  // besi lurus: masuk, dipotong, lalu ditekuk
+  const sIn=eio(seg(t,0.6,E.slide_in)); const bendK=seg(t,E.bend[0],E.bend[1]);
+  bar.visible=t<E.bend[0]+0.6; bar.position.set(lerp(-1.6,0,sIn),CY-0.1+0.006,0.288); bar.scale.x=1-0.6*seg(t,E.bend[0],E.bend[0]+0.6); if(t>E.bend[0]) bar.visible=bendK<0.2;
+  const cutK=seg(t,E.cut[0],E.cut[1]);
+  disc.visible=t>E.cut[0]-0.4&&t<E.cut[1]+0.3; disc.position.set(0.85,CY-0.1+0.07+0.05*(1-seg(t,E.cut[0]-0.4,E.cut[0]))-0.06*cutK,0.288); disc.rotation.z=t*60;
+  sparks.forEach(m=>{const [a,b,c]=m.userData.r; const f=(t*2.2+a)%1; m.visible=t>E.cut[0]&&t<E.cut[1]; m.position.set(0.85+f*0.5*(0.4+b),CY-0.09+f*0.35*c-f*f*0.4,0.288+(c-0.5)*f*0.4);});
+  const ofall=seg(t,E.cut[1],E.offcut_land); off.visible=t<E.bend[0]&&sIn>0.99; off.position.set(0.91+0.06*ofall,CY-0.094-0.0*ofall,0.288+0.08*ofall); off.rotation.y=ofall*0.6;
+  if(!(t>E.cut[1])) off.position.set(0.91,CY-0.094,0.288);
+  // kotak: kotak pertama ditelusuri (ditekuk), lainnya jatuh / bergeser masuk
+  drawK(xLoops[4],bendK); xLoops[4].position.y=0;
+  E.xloops.forEach((a,i)=>{const k=eio(seg(t,a,a+E.xloop_dur)); const m=xLoops[i]; m.geometry.setDrawRange(0,Infinity); show(m,k); m.position.y=(1-k)*0.6;});
+  E.zloops.forEach((a,i)=>{const k=eio(seg(t,a,a+E.zloop_dur)); const m=zLoops[i]; m.geometry.setDrawRange(0,Infinity); show(m,k); m.position.x=(1-k)*(i%2?-0.9:0.9);});
+  ties.forEach((m,i)=>{const k=back(seg(t,E.ties[0]+i*E.ties[1],E.ties[0]+i*E.ties[1]+0.25)); show(m,k); m.scale.setScalar(Math.max(k,1e-3));});
+  colBars.forEach((m,i)=>drawK(m,seg(t,E.colbars[i],E.colbars[i]+E.colbar_dur)));
+  colTies.forEach((m,i)=>{const k=back(seg(t,E.colties[0]+i*E.colties[1],E.colties[0]+i*E.colties[1]+0.25)); show(m,k); m.scale.setScalar(1.3*Math.max(k,1e-3));});
+  stir.forEach((m,i)=>{const a=E.stirrups[0]+i*E.stirrups[1]; const k=back(seg(t,a,a+0.3)); m.geometry.setDrawRange(0,Infinity); show(m,k); m.scale.set(Math.max(k,1e-3),1,Math.max(k,1e-3)); m.position.y=(1-cl(k))*0.15;});
+  // kamera
+  const c=camAt(t), tg=new THREE.Vector3(...c.tg);
+  cam.position.set(tg.x+c.d*Math.cos(c.el)*Math.sin(c.az),tg.y+c.d*Math.sin(c.el),tg.z+c.d*Math.cos(c.el)*Math.cos(c.az)); cam.lookAt(tg); cam.updateMatrixWorld();
+  renderer.render(scene,cam);
+  for(const l of LBL){const k=pulse(t,l.t0,l.t1); if(k<=0.01){l.d.style.display='none';continue;} const p=l.p.clone().project(cam);
+    l.d.style.display='block'; l.d.style.left='0px'; const hw=l.d.offsetWidth/2+30,hh=l.d.offsetHeight/2;
+    l.d.style.left=Math.min(W-hw,Math.max(hw,(p.x+1)/2*W))+'px'; l.d.style.top=Math.min(1330-hh,Math.max(330+hh,(1-p.y)/2*H-60))+'px';
+    l.d.style.opacity=k; l.d.style.transform=`translate(-50%,-50%) scale(${0.7+0.3*back(k)})`;}
+  let s='',si=-1; STEPS.forEach(([a,txt],j)=>{if(t>=a){s=txt;si=j;}}); $('step').innerHTML=s; $('step').style.display=s?'block':'none';
+  [...$('prog').children].forEach((d,j)=>d.className='d'+(j<si||(t>=27&&j<6)?' on':''));
+  const dk=seg(t,E.done,E.done+0.35); $('done').style.opacity=dk; $('done').style.transform=`translate(-50%,-50%) scale(${lerp(1.6,1,back(dk))})`;
+  return true;
+};
+window.ready=true;
+</script></body></html>
