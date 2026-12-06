@@ -1,6 +1,6 @@
 # Seri Animasi Tukang (efek suara saja)
 
-Tiga video vertikal 9:16 (1080×1920, 24 fps), tanpa narasi, musik, atau branding.
+Video vertikal 9:16 (1080×1920, 24 fps), tanpa narasi, musik, atau branding.
 Semua efek suara disintesis dengan kode (`sfxlib.py`, numpy), jadi gratis dan bebas lisensi.
 
 | Folder | Video | Durasi | Isi |
@@ -8,6 +8,7 @@ Semua efek suara disintesis dengan kode (`sfxlib.py`, numpy), jadi gratis dan be
 | `sloof/` | `rakit_besi_sloof_9x16.mp4` | 30 dtk | Ganjal beton → besi utama 4 Ø10 → sengkang Ø8 jarak 15 cm (10×10 cm) → ikat kawat → sambungan overlap 40 cm |
 | `dinding-hebel/` | `pasang_dinding_hebel_9x16.mp4` | 27 dtk | Adukan dasar → baris pertama → cek waterpass → perekat instan ±3 mm, susun selang-seling ½ blok, ketuk palu karet → cek tegak |
 | `cor-kolom/` | `bekisting_cor_kolom_9x16.mp4` | 30 dtk | Beton decking → bekisting multipleks + kayu pengaku → unting-unting → cor 1:2:3 bertahap, tusuk & ketuk → tunggu mengeras → bongkar → siram air |
+| `atap-baja-ringan/` | `pasang_atap_baja_ringan_9x16.mp4` | 53 dtk | Atap pelana: kuda-kuda baja ringan + angkur → aluminium foil (di atas kuda-kuda, di bawah reng, overlap) → reng baja ringan → genteng morando dari bawah ke atas → nok |
 
 ## Struktur
 - `common.js` / `common.css`: kerangka bersama (renderer, lantai, label, langkah, kamera, "SELESAI").
@@ -25,4 +26,5 @@ node render.js sloof sloof/video_raw.mp4 30 24
 
 ## Catatan teknis
 Angka di label mengikuti praktik umum di lapangan: overlap 40 × diameter, perekat hebel ± 3 mm,
-1 m² ≈ 8,3 blok hebel 60×20, dan campuran beton 1:2:3. Untuk bangunan sungguhan, ikuti gambar dan hitungan struktur.
+1 m² ≈ 8,3 blok hebel 60×20, campuran beton 1:2:3, jarak kuda-kuda ± 1–1,2 m, dan jarak reng ± 21–25 cm
+(data pabrikan genteng morando tidak konsisten, jadi cek ke produsen/toko). Untuk bangunan sungguhan, ikuti gambar dan hitungan struktur.

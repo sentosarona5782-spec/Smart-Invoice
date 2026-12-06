@@ -136,3 +136,29 @@ def clatter(n=4, f=520):
     for k in range(n):
         s = knock(f * rng.uniform(0.8, 1.3), 0.2) * (1 - 0.18 * k); i = int((k * 0.09 + rng.uniform(0, 0.03)) * SR); out[i:i + len(s)] += s
     return out
+
+
+def screw(d=0.22):
+    """Bor sekrup baja ringan: dengung motor naik + derit logam."""
+    t = tt(d); f = 380 + 260 * t / d
+    saw = 2 * ((np.cumsum(f) / SR) % 1) - 1
+    return fade(0.5 * saw + 0.5 * bandnoise(d, 1500, 7000) * (0.5 + 0.5 * np.sin(2 * np.pi * 45 * t)), 0.02, 0.04)
+
+
+def crinkle(d, dens=180):
+    """Aluminium foil dibentangkan: kresek-kresek."""
+    out = 0.15 * bandnoise(d, 3000, 12000) * (0.5 + 0.5 * np.abs(np.sin(2 * np.pi * 2.3 * np.arange(int(d * SR)) / SR)))
+    for _ in range(int(d * dens)):
+        c = bandnoise(0.008, 2500, 11000) * np.exp(-500 * tt(0.008)) * rng.uniform(0.2, 1); i = int(rng.uniform(0, d - 0.01) * SR); out[i:i + len(c)] += c
+    return fade(out, 0.05, 0.1)
+
+
+def clink(f=None):
+    """Genteng tanah liat/keramik diletakkan: denting pendek."""
+    f = f or rng.uniform(1800, 2600); t = tt(0.18)
+    return (np.sin(2 * np.pi * f * t) + 0.5 * np.sin(2 * np.pi * f * 2.3 * t)) * np.exp(-35 * t) + 0.6 * bandnoise(0.18, 2000, 9000) * np.exp(-120 * t) + 0.4 * thud(0.18, 160)
+
+
+def whoosh(d=0.9):
+    t = tt(d); env = np.sin(np.pi * t / d) ** 2
+    return bandnoise(d, 300, 2500) * env * 0.6
