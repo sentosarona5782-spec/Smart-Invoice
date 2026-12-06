@@ -1,0 +1,311 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- Animasi "Sejarah Kloset dari Masa ke Masa" (9:16). renderFrame(tv) menggambar detik ke-tv video. Waktu adegan & subtitle dari subs.json -->
+<style>
+  html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#eee;font-family:"DejaVu Sans",Arial,sans-serif}
+  canvas{display:block;position:absolute;left:0;top:0}
+  #top{position:absolute;left:0;right:0;top:0;padding:56px 0 30px;text-align:center;color:#1d2b3a;
+       background:linear-gradient(rgba(255,255,255,.9) 80%,rgba(255,255,255,0))}
+  #title{font-size:66px;font-weight:800;letter-spacing:1px}
+  #era{display:inline-block;margin-top:12px;font-size:38px;font-weight:800;color:#fff;background:#1d2b3a;padding:8px 30px;border-radius:40px}
+  #tl{position:relative;margin:26px 70px 0;height:70px}
+  #tl .bar{position:absolute;left:0;right:0;top:18px;height:6px;background:#c9d1d9;border-radius:3px}
+  #tl .fill{position:absolute;left:0;top:18px;height:6px;background:#f0a020;border-radius:3px}
+  #tl .dot{position:absolute;top:10px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#c9d1d9;border:3px solid #fff}
+  #tl .dot.on{background:#f0a020}
+  #tl .dot.cur{transform:scale(1.45);background:#e0392b}
+  #tl .lab{position:absolute;top:42px;transform:translateX(-50%);font-size:21px;font-weight:700;color:#5a6773;white-space:nowrap}
+  #tl .lab.cur{color:#e0392b;font-size:23px}
+  #subt{z-index:5;position:absolute;left:50px;right:50px;top:1440px;text-align:center;font-size:46px;font-weight:700;color:#fff;line-height:1.42}
+  #subt span{background:rgba(10,20,30,.74);padding:4px 18px;border-radius:12px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+  .lbl{position:absolute;transform:translate(-50%,-50%);background:#fff;color:#1d2b3a;font-weight:800;font-size:34px;
+       padding:6px 18px;border-radius:14px;box-shadow:0 4px 12px rgba(0,0,0,.28);white-space:nowrap;border:3px solid #1d2b3a}
+  .lbl.red{background:#e0392b;color:#fff;border-color:#fff}
+  .lbl.gold{background:#ffc94a;color:#1d2b3a}
+  .lbl.green{background:#2fa65a;color:#fff;border-color:#fff}
+  .lbl.big{font-size:64px;padding:10px 30px;border-radius:22px}
+  .lbl.huge{font-size:150px;padding:0 40px;border:none;background:none;box-shadow:none;color:#e0392b;text-shadow:0 6px 0 #fff}
+  .lbl.bubble{border-radius:30px;font-size:52px;background:#fff;color:#c0392b;border:5px solid #c0392b}
+  .stamp{position:absolute;left:50%;top:1250px;transform:translate(-50%,-50%) rotate(-6deg);font-size:58px;font-weight:900;color:#e0392b;
+         border:8px solid #e0392b;border-radius:18px;padding:8px 34px;background:rgba(255,255,255,.92);opacity:0;white-space:nowrap}
+  .card{position:absolute;left:50%;top:1250px;transform:translate(-50%,-50%);background:rgba(255,255,255,.97);border-radius:26px;
+        box-shadow:0 10px 30px rgba(0,0,0,.25);padding:20px 34px;color:#1d2b3a;opacity:0;text-align:center;white-space:nowrap}
+  #crap .q{font-size:44px;font-weight:800}
+  #ctl{display:flex;align-items:center;gap:16px;font-size:34px;font-weight:800}
+  #ctl .y{background:#1d2b3a;color:#fff;border-radius:14px;padding:8px 16px}
+  #ctl .ln{width:120px;height:6px;background:#f0a020;border-radius:3px}
+  #count .n{font-size:120px;font-weight:900;color:#e0392b;line-height:1}
+  #count .w{font-size:34px;font-weight:700;margin-top:8px}
+  #count .s{font-size:24px;color:#6a7784;margin-top:6px}
+  #end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+       background:rgba(29,43,58,.92);color:#fff;opacity:0;text-align:center}
+  #end .a{font-size:56px;font-weight:800;color:#ffc94a}
+  #end .b{font-size:84px;font-weight:900;margin:24px 0;line-height:1.15}
+  #end .c{font-size:40px}
+  #fade{position:absolute;inset:0;background:#fff;opacity:0}
+</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+</head><body>
+<div id="top"><div id="title">🚽 Sejarah Kloset</div><div id="era">dari masa ke masa</div><div id="tl"><div class="bar"></div><div class="fill" id="tlfill"></div></div></div>
+<div id="labels"></div>
+<div class="stamp" id="stampLaw">🚫 DILARANG · BISA DIDENDA</div>
+<div class="card" id="crap"><div class="q">"Thomas Crapper penemu toilet?"</div></div>
+<div class="stamp" id="stampMyth" style="font-size:90px;top:1180px">✖ MITOS</div>
+<div class="card" id="ctl2"><div id="ctl"><span class="y">1775<br><small style="font-size:22px">paten pertama</small></span><span class="ln"></span><span>± 60 tahun</span><span class="ln"></span><span class="y">Crapper<br><small style="font-size:22px">lahir</small></span></div></div>
+<div class="card" id="count" style="top:1210px"><div class="n" id="cn">0</div><div class="w">orang belum punya sanitasi yang aman</div><div class="s">Sumber: WHO/UNICEF JMP 2024</div></div>
+<div id="subt"></div>
+<div id="end"><div class="a">Kloset di rumahmu =</div><div class="b">sebuah<br>kemewahan! ✨</div><div class="c">Follow untuk fakta menarik lainnya 👍</div></div>
+<div id="fade"></div>
+<script type="module">
+import * as THREE from 'three';
+const W=1080,H=1920,OFF=0.6;
+const $=id=>document.getElementById(id);
+const DATA=await (await fetch('subs.json')).json(); const S=DATA.scenes, TOTAL=DATA.total;
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(W,H); renderer.setPixelRatio(1); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xeeeeee);
+const cam=new THREE.PerspectiveCamera(38,W/H,0.05,200); cam.setViewOffset(W,H,0,140,W,H);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a7a6a,1.2));
+const sun=new THREE.DirectionalLight(0xfff3e0,2.2); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-3.5,right:3.5,top:3.5,bottom:-3.5,near:0.5,far:20}); sun.shadow.bias=-0.0006;
+scene.add(sun); scene.add(sun.target);
+
+// ---------- helpers ----------
+const cl=v=>Math.min(1,Math.max(0,v)), seg=(t,a,b)=>cl((t-a)/(b-a)), lerp=(a,b,k)=>a+(b-a)*k;
+const eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2, back=x=>{const c=1.7;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const pulse=(t,a,b,f=.35)=>Math.min(seg(t,a,a+f),1-seg(t,b-f,b));
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.85,...o});
+function add(g,geo,mat,x=0,y=0,z=0){const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.castShadow=m.receiveShadow=true; g.add(m); return m;}
+const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+function canvasTex(w,h,draw,rx=1,ry=1){const c=document.createElement('canvas'); c.width=w; c.height=h; draw(c.getContext('2d'),w,h);
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(rx,ry); t.colorSpace=THREE.SRGBColorSpace; return t;}
+const brickTex=(base,rx,ry)=>canvasTex(128,128,(g,w,h)=>{g.fillStyle='#d8cbb5';g.fillRect(0,0,w,h);
+  for(let r=0;r<8;r++)for(let c=-1;c<4;c++){g.fillStyle=base[(r*3+c+8)%base.length];g.fillRect(c*40+(r%2?20:0)+2,r*16+2,36,12);}},rx,ry);
+const waterTex=(c1,c2,rx,ry)=>canvasTex(64,64,(g,w,h)=>{g.fillStyle=c1;g.fillRect(0,0,w,h);g.strokeStyle=c2;g.lineWidth=4;
+  for(let i=0;i<4;i++){g.beginPath();for(let x=0;x<=w;x+=4)g.lineTo(x,i*16+8+3*Math.sin(x/w*Math.PI*2));g.stroke();}},rx,ry);
+const ceramic=M(0xf8f8f6,{roughness:.22}), dark=M(0x2a2622), wood=M(0x9a6a3c), woodD=M(0x6e4a28), stone=M(0xcfc6b4), stoneD=M(0xa79f8f);
+const metal=M(0xb8bec4,{metalness:.7,roughness:.3});
+function lathe(pts,mat,seg=40){return new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r,y])=>new THREE.Vector2(r,y)),seg),mat);}
+function person(color,skin=0xe0b48a){const g=new THREE.Group(); add(g,new THREE.CylinderGeometry(0.08,0.1,0.34,14),M(color),0,0.17,0);
+  add(g,new THREE.SphereGeometry(0.075,16,12),M(skin),0,0.42,0); return g;}
+function modernToilet(lidOpen=true){const g=new THREE.Group();
+  const bowl=lathe([[0,0],[0.15,0],[0.16,0.06],[0.13,0.18],[0.19,0.33],[0.22,0.4],[0.2,0.41],[0.16,0.36],[0.1,0.27],[0,0.24]],ceramic); bowl.scale.z=1.3; bowl.castShadow=true; g.add(bowl);
+  const seat=add(g,new THREE.TorusGeometry(0.17,0.03,10,32),ceramic,0,0.425,0); seat.rotation.x=Math.PI/2; seat.scale.y=1.3;
+  add(g,B(0.42,0.34,0.17),ceramic,0,0.6,-0.33); add(g,B(0.44,0.04,0.19),ceramic,0,0.785,-0.33); add(g,new THREE.CylinderGeometry(0.03,0.03,0.02,16),metal,0,0.81,-0.33);
+  add(g,B(0.16,0.22,0.12),ceramic,0,0.32,-0.24);
+  const lid=add(g,new THREE.CylinderGeometry(0.2,0.2,0.025,32),ceramic,0,lidOpen?0.64:0.45,lidOpen?-0.21:0); lid.scale.z=1.25; if(lidOpen) lid.rotation.x=-1.35;
+  return g;}
+function platform(g,color,r=2.1){add(g,new THREE.CylinderGeometry(r,r+0.05,0.16,64),M(color),0,-0.08,0);}
+const SC=[]; // grup tiap adegan, berjarak 9 m di sumbu x
+function sceneGroup(i){const g=new THREE.Group(); g.position.x=i*9; scene.add(g); SC[i]=g; return g;}
+const UPD=[]; // fungsi update(t) tiap adegan
+const LBL=[]; function L(txt,t0,t1,pos,cls=''){const d=document.createElement('div'); d.className='lbl '+cls; d.innerHTML=txt; $('labels').appendChild(d); LBL.push({d,t0,t1,pos});}
+const W3=(i,x,y,z)=>()=>new THREE.Vector3(i*9+x,y,z);
+
+// ===== 0 Pembuka: kloset modern berputar =====
+{const g=sceneGroup(0); platform(g,0xdfe8ef); const t=modernToilet(); g.add(t);
+ UPD.push(tt=>{t.rotation.y=tt*0.6;});
+ L('?',0.4,4.6,W3(0,0.55,1.15,0),'huge'); L('Dulu buang air di mana?',2.5,7.9,W3(0,0,1.35,0),'gold');}
+
+// ===== 1 Mohenjo-daro =====
+{const g=sceneGroup(1); platform(g,0xe8d3a8);
+ const bm=M(0xffffff,{map:brickTex(['#b5653a','#a85a33','#c2724a','#9c5230'],3,2)}), bmS=M(0xffffff,{map:brickTex(['#b5653a','#a85a33','#c2724a'],1,1)});
+ add(g,B(2.4,0.9,0.18),bm,0,0.45,-0.9); add(g,B(0.18,0.9,1.6),bm,-1.2,0.45,-0.2); add(g,B(0.18,0.9,1.2),bm,1.2,0.45,-0.4);
+ add(g,B(0.9,0.9,0.18),bm,-0.45,0.45,0.15); // dinding depan sebagian (rumah terpotong)
+ add(g,B(0.7,0.22,0.6),bmS,0.55,0.11,-0.5); add(g,new THREE.CylinderGeometry(0.09,0.09,0.01,20),dark,0.55,0.225,-0.5); // jamban bata + lubang
+ add(g,B(0.16,0.06,1.2),bmS,0.55,0.03,0.25); // saluran keluar rumah
+ add(g,B(2.6,0.06,0.2),bmS,0,0.03,0.95); add(g,new THREE.CylinderGeometry(0.22,0.22,0.12,24),bmS,1.4,0.06,0.95); // saluran jalan + bak penampung
+ const wT=waterTex('#5a7d8c','#8fb4c2',1,4); const w1=add(g,B(0.1,0.02,1.2),M(0xffffff,{map:wT}),0.55,0.065,0.25); const wT2=waterTex('#5a7d8c','#8fb4c2',6,1); add(g,B(2.6,0.02,0.12),M(0xffffff,{map:wT2}),0,0.065,0.95);
+ for(let i=0;i<3;i++){const p=person([0xd9c9a0,0xc9a36a,0xe6dcc0][i],0x8a5a3a); p.position.set(-0.8+i*0.35,0,-0.35+i*0.1); g.add(p);}
+ UPD.push(tt=>{wT.offset.y=-tt*0.6; wT2.offset.x=-tt*0.5;});
+ L('Lembah Indus',9.2,13.8,W3(1,-0.5,1.25,-0.2)); L('Jamban di dalam rumah',10.8,14.1,W3(1,0.55,0.55,-0.5),'gold'); L('Saluran pembuangan',14.1,18.6,W3(1,0.3,0.35,0.95),'green');
+ L('Canggih! 👍',16.2,18.8,W3(1,-0.6,1.0,0.2),'gold');}
+
+// ===== 2 Romawi =====
+{const g=sceneGroup(2); platform(g,0xe4dccb);
+ add(g,B(3.2,1.2,0.15),M(0xd9c7a5),0,0.6,-0.75); // dinding belakang
+ add(g,B(3.0,0.07,0.5),stone,0,0.48,-0.4); // bangku batu
+ for(let i=0;i<7;i++){const x=-1.26+i*0.42; add(g,new THREE.CylinderGeometry(0.07,0.07,0.012,20),dark,x,0.52,-0.4); add(g,B(0.05,0.012,0.18),dark,x,0.52,-0.24);}
+ for(let i=0;i<4;i++) add(g,B(0.12,0.45,0.45),stoneD,-1.4+i*0.93,0.225,-0.42);
+ const wT=waterTex('#4d86a6','#9cc6dc',8,1); add(g,B(3.0,0.05,0.22),M(0xffffff,{map:wT}),0,0.04,-0.4); // aliran air di bawah
+ add(g,B(3.0,0.04,0.12),M(0xffffff,{map:waterTex('#4d86a6','#9cc6dc',8,1)}),0,0.02,0.05);
+ const ppl=[]; const cols=[0xf2f0ea,0xc0392b,0xe8e2d0,0x4a6fa5,0xf2f0ea];
+ [0,1,3,4,6].forEach((k,i)=>{const p=person(cols[i]); p.position.set(-1.26+k*0.42,0.48,-0.42); p.scale.setScalar(1.1); g.add(p); ppl.push(p);});
+ UPD.push(tt=>{wT.offset.x=-tt*0.4; ppl.forEach((p,i)=>{p.rotation.y=0.35*Math.sin(tt*2+i*1.7)*seg(tt,24.2,25);});});
+ L('Toilet umum · tanpa sekat',20.1,24.2,W3(2,0,1.25,-0.4),'gold');
+ L('Halo! 👋',24.3,27.2,W3(2,-1.26,1.12,-0.4)); L('Apa kabar? 😄',24.8,27.2,W3(2,0.42,1.12,-0.4)); L('😂',25.3,27.2,W3(2,1.26,1.12,-0.4));
+ L('Aliran air ➜',27.3,30.2,W3(2,0,0.2,0.2),'green'); L('Belum bisa disiram ✖',30.2,32.6,W3(2,0,1.25,-0.4),'red');}
+
+// ===== 3 Kemunduran: saluran air (akuaduk) runtuh =====
+{const g=sceneGroup(3); platform(g,0xcfd2d4); const parts=[];
+ for(let i=0;i<4;i++){parts.push(add(g,B(0.22,1.3,0.3),stone,-1.2+i*0.8,0.65,-0.3));}
+ for(let i=0;i<3;i++){parts.push(add(g,B(0.8,0.2,0.32),stone,-0.8+i*0.8,1.4,-0.3));}
+ parts.push(add(g,B(2.6,0.12,0.24),M(0x9fb7c4),0,1.56,-0.3));
+ parts.forEach((p,i)=>p.userData.p=p.position.clone());
+ UPD.push(tt=>{parts.forEach((p,i)=>{if(i<2)return; const k=eio(seg(tt,33.6+i*0.25,35.2+i*0.25)); const fall=i>=4;
+   p.rotation.z=(i%2?1:-1)*k*(fall?1.2:0.5); p.position.y=p.userData.p.y-k*(fall?p.userData.p.y-0.12:0.3); p.position.x=p.userData.p.x+(i%2?1:-1)*k*0.3;});});
+ L('Saluran air rusak',33.5,36,W3(3,0,1.9,-0.3),'red'); L('Sanitasi mundur ⬇',36.2,40.3,W3(3,0,1.9,-0.3),'gold');}
+
+// ===== 4 Gardyloo (Edinburgh) =====
+{const g=sceneGroup(4); platform(g,0xbfc3c6);
+ const facade=M(0xffffff,{map:brickTex(['#8c8478','#7d766b','#9a9285'],2,3)});
+ add(g,B(1.6,2.6,0.6),facade,-0.2,1.3,-0.7); add(g,B(1.7,0.1,0.7),M(0x4a4440),-0.2,2.65,-0.7);
+ for(const [x,y] of [[-0.6,0.7],[0.2,0.7],[-0.6,1.5],[0.2,1.5],[-0.6,2.2]]) add(g,B(0.34,0.44,0.02),M(0x2f3a44),x,y,-0.395);
+ add(g,B(0.34,0.44,0.02),M(0x3d2b1f),0.2,2.2,-0.395); // jendela terbuka
+ const head=person(0x5a6e8a); head.position.set(0.2,1.9,-0.42); head.scale.setScalar(0.9); g.add(head);
+ const pot=lathe([[0,0],[0.08,0],[0.1,0.05],[0.1,0.13],[0.115,0.15],[0,0.15]],M(0xd8d0c0,{roughness:.4}),24); pot.position.set(0.2,2.0,-0.28); g.add(pot);
+ const blob=add(g,new THREE.SphereGeometry(0.07,14,10),M(0x6b4a2a,{roughness:.6}),0.2,2.0,-0.15); const puddle=add(g,new THREE.CylinderGeometry(0.22,0.22,0.01,24),M(0x6b4a2a,{roughness:.5}),0.2,0.006,0.2);
+ add(g,B(3.6,0.02,1.2),M(0x8d8a86),0,0.0,0.45);
+ const walker=person(0x2f6f4f); walker.scale.setScalar(1.6); g.add(walker);
+ UPD.push(tt=>{const tip=eio(seg(tt,45.2,46.4)); pot.rotation.x=tip*1.9; pot.position.z=-0.28+tip*0.05;
+   const f=seg(tt,46.5,47.25); blob.visible=tt>46.4&&tt<47.3; blob.position.y=2.05-2.0*f*f; blob.position.z=-0.15+0.35*f;
+   puddle.visible=tt>47.2; puddle.scale.set(1,1,1).multiplyScalar(Math.max(eio(seg(tt,47.2,47.6)),1e-3));
+   const wx=lerp(1.7,0.45,seg(tt,43.5,46.8)); const jump=eio(seg(tt,46.9,47.4)); walker.position.set(wx+jump*0.75,0.02+0.3*Math.sin(Math.PI*seg(tt,46.9,47.6)),0.25);
+   walker.rotation.y=-Math.PI/2+0.3*Math.sin(tt*9)*(tt<46.8?1:0);});
+ L('Edinburgh, Skotlandia',41.2,44.6,W3(4,-0.2,2.95,-0.7)); L('Pispot',44.1,46.4,W3(4,0.55,2.3,-0.28),'gold');
+ L('GARDYLOO!',47.0,50.2,W3(4,-0.45,2.55,-0.3),'bubble'); L('Tidak sesering yang dibayangkan',54.8,58.6,W3(4,-0.1,3.05,-0.7),'gold');}
+
+// ===== 5 Harington 1596 =====
+{const g=sceneGroup(5); platform(g,0xe9dcc4);
+ add(g,B(2.0,2.2,0.12),M(0xe6d3b0),0,1.1,-0.75);
+ add(g,B(0.8,0.5,0.55),wood,0,0.25,-0.3); add(g,B(0.84,0.05,0.6),woodD,0,0.52,-0.3); add(g,new THREE.CylinderGeometry(0.13,0.13,0.012,24),dark,0,0.55,-0.25);
+ add(g,B(0.6,0.45,0.4),woodD,0,1.55,-0.48); const lvl=add(g,B(0.5,0.35,0.3),M(0x3d8fd0,{transparent:true,opacity:.9}),0,1.55,-0.48);
+ add(g,new THREE.CylinderGeometry(0.03,0.03,0.85,12),metal,0.22,1.0,-0.48);
+ const fall=add(g,new THREE.CylinderGeometry(0.03,0.03,1,10),M(0x5aa8e8,{transparent:true,opacity:.85}),0,0.9,-0.25);
+ UPD.push(tt=>{const k=eio(seg(tt,66.6,68.8)); lvl.scale.y=Math.max(1-0.9*k,0.05); lvl.position.y=1.55-0.175*0.9*k;
+   fall.visible=tt>66.6&&tt<69; fall.scale.y=0.7; fall.position.set(0,0.95,-0.27);});
+ L('Sir John Harington',59.5,63.7,W3(5,0,2.4,-0.6)); L('Toilet siram pertama',63.8,66.2,W3(5,0,0.85,0.1),'gold'); L('Tangki air',63.8,66.2,W3(5,0.65,1.8,-0.48));
+ L('± 28 liter / siram! 💦',66.3,70.7,W3(5,0,2.15,-0.48),'red');}
+
+// ===== 6 Cumming 1775: pipa leher angsa =====
+{const g=sceneGroup(6); platform(g,0xdde8ee);
+ const pts=[[-0.55,1.45],[-0.55,1.0],[-0.55,0.62],[-0.47,0.4],[-0.28,0.3],[-0.08,0.4],[0.0,0.62],[0.05,0.85],[0.2,0.95],[0.45,0.9],[0.55,0.7],[0.56,0.3],[0.56,0.02]].map(([x,y])=>new THREE.Vector3(x,y,0));
+ const curve=new THREE.CatmullRomCurve3(pts,false,'centripetal');
+ const glass=new THREE.Mesh(new THREE.TubeGeometry(curve,160,0.1,20,false),M(0xcfe6f2,{transparent:true,opacity:.35,roughness:.1,depthWrite:false,side:THREE.DoubleSide})); g.add(glass);
+ const wpts=[]; for(let i=0;i<=40;i++) wpts.push(curve.getPoint(0.2+0.27*i/40));
+ const water=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wpts),60,0.085,16,false),M(0x2f8fd8,{transparent:true,opacity:.9})); g.add(water);
+ const bowl=lathe([[0.1,0],[0.18,0.12],[0.26,0.28],[0.28,0.3],[0.12,0.04]],ceramic); bowl.position.set(-0.55,1.45,0); bowl.scale.z=1.25; g.add(bowl);
+ add(g,new THREE.CylinderGeometry(0.16,0.16,0.03,24),dark,0.56,0.0,0);
+ const smell=[]; for(let i=0;i<14;i++){const m=add(g,new THREE.SphereGeometry(0.035,10,8),M(0x6bbf3a,{emissive:0x2a5010,transparent:true,opacity:.85})); m.userData.ph=i/14; smell.push(m);}
+ UPD.push(tt=>{const on=pulse(tt,76.2,83.4,.4); smell.forEach(m=>{const f=(tt*0.35+m.userData.ph)%1; const u=lerp(1.0,0.56,f); const p=curve.getPoint(u);
+   m.position.set(p.x+0.03*Math.sin(f*20),p.y,p.z+0.03*Math.cos(f*17)); m.visible=on>0.02; m.material.opacity=0.85*on*(1-seg(f,0.75,1));});});
+ L('Alexander Cumming · 1775',71.7,76,W3(6,0,1.95,0)); L('Pipa leher angsa',73.5,76,W3(6,0.55,1.2,0.1),'gold');
+ L('Air = penyekat bau',76.1,79.8,W3(6,-0.28,0.08,0.2),'gold'); L('Bau tertahan ✖',77.5,79.8,W3(6,0.95,0.6,0.1),'red');
+ L('Masih dipakai sampai sekarang ✔',79.9,83.4,W3(6,0,1.95,0),'green');}
+
+// ===== 7 The Great Stink 1858 =====
+{const g=sceneGroup(7); platform(g,0xcfd0b8);
+ const rT=waterTex('#6b6a3e','#8a8650',3,2); const river=add(g,B(3.6,0.04,1.1),M(0xffffff,{map:rT}),0,0.0,0.15);
+ add(g,B(3.6,0.18,0.8),M(0xb8ad94),0,0.09,-0.65); add(g,B(3.6,0.12,0.5),M(0xb8ad94),0,0.06,0.95);
+ const bc=[0x8c7b68,0x9a8f80,0x7a6a5a,0xa39581,0x857565];
+ for(let i=0;i<6;i++){const h=0.5+((i*37)%5)*0.12; add(g,B(0.45,h,0.4),M(bc[i%5]),-1.45+i*0.58,0.18+h/2,-0.75); add(g,new THREE.ConeGeometry(0.33,0.2,4),M(0x5a4a40),-1.45+i*0.58,0.18+h+0.1,-0.75).rotation.y=Math.PI/4;}
+ add(g,B(0.3,1.5,0.3),M(0xc7b58a),1.5,0.93,-0.55); add(g,new THREE.ConeGeometry(0.24,0.4,4),M(0x5d6b5a),1.5,1.88,-0.55).rotation.y=Math.PI/4;
+ for(const x of [-1.0,0.2]){add(g,new THREE.CylinderGeometry(0.05,0.05,0.3,12).rotateX(Math.PI/2),M(0x555555),x,0.12,-0.3);}
+ const stink=[]; for(let i=0;i<7;i++){const pts=[]; for(let k=0;k<=12;k++) pts.push(new THREE.Vector3(0.06*Math.sin(k*1.3+i),k*0.12,0.06*Math.cos(k*1.1+i)));
+   const m=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),40,0.025,8,false),M(0x7fcf3a,{emissive:0x3a7010,transparent:true,opacity:.8}));
+   m.position.set(-1.4+i*0.47,0.02,0.1+(i%2)*0.2); g.add(m); stink.push(m);}
+ const germs=[]; for(let i=0;i<3;i++){const m=add(g,new THREE.IcosahedronGeometry(0.13,0),M(0x8bcf5a,{emissive:0x305010,flatShading:true}),-0.8+i*0.8,1.3,0.3); germs.push(m);}
+ UPD.push(tt=>{rT.offset.x=-tt*0.08; const k=eio(seg(tt,89.8,91.5)); stink.forEach((m,i)=>{m.visible=k>0.01; m.scale.set(1,Math.max(k,1e-3)*(1+0.12*Math.sin(tt*3+i)),1); m.rotation.y=tt*0.8+i;});
+   germs.forEach((m,i)=>{const s=back(seg(tt,95.4+i*0.45,95.9+i*0.45)); m.visible=s>0.01; m.scale.setScalar(Math.max(s,1e-3)); m.position.y=1.3+0.06*Math.sin(tt*3+i*2); m.rotation.set(tt,tt*1.3,0);});});
+ L('Sungai Thames · London',85.9,90,W3(7,0,0.45,0.6)); L('Limbah mentah',87.5,90,W3(7,-1.0,0.5,-0.15),'red');
+ L('THE GREAT STINK 🤢',92.3,95.2,W3(7,0,2.05,0),'gold big'); L('Wabah kolera ×3',95.6,100.2,W3(7,0,1.75,0.3),'red');}
+
+// ===== 8 Bazalgette: terowongan saluran =====
+{const g=sceneGroup(8); platform(g,0xd2ccc0);
+ const bm=M(0xffffff,{map:brickTex(['#9b5a3a','#8a4f33','#a8664a'],6,3),side:THREE.DoubleSide});
+ const tun=new THREE.Group(); g.add(tun);
+ const shell=new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.62,3.0,40,1,true,-Math.PI/2,Math.PI*1.05),bm); shell.rotation.x=Math.PI/2; shell.rotation.y=0; shell.castShadow=true; tun.add(shell);
+ const wT=waterTex('#5f6a54','#87917a',2,6); const fl=add(tun,B(1.05,0.04,3.0),M(0xffffff,{map:wT}),0,-0.28,0);
+ add(tun,B(1.3,0.06,3.0),M(0x8a4f33),0,-0.33,0);
+ tun.position.set(0,0.4,0);
+ for(let i=0;i<4;i++) add(g,B(0.35,0.5+i%2*0.2,0.35),M([0x9a8f80,0x8c7b68][i%2]),-1.5+i*1.0,1.3+(i%2)*0.1,-1.3);
+ add(g,B(3.6,0.08,1.0),M(0x9aa08f),0,1.02,-1.3);
+ UPD.push(tt=>{wT.offset.y=tt*0.7; const k=eio(seg(tt,101.2,104.8)); tun.scale.z=Math.max(k,1e-3); tun.position.z=1.5*(1-k)*0+(-1.5+1.5*k)*0;});
+ L('Joseph Bazalgette',101.1,105.3,W3(8,0,1.65,-0.8)); L('Saluran bawah tanah',102.5,105.3,W3(8,0,1.2,1.2),'gold');
+ L('Masih dipakai sampai hari ini ✔',105.5,109.2,W3(8,0,1.65,-0.8),'green');}
+
+// ===== 9 Mitos Thomas Crapper: toilet tangki tinggi =====
+{const g=sceneGroup(9); platform(g,0xe4e0ec);
+ add(g,B(1.8,2.6,0.1),M(0x6f8f7d),0,1.3,-0.65); add(g,B(1.8,0.9,0.11),M(0x8a6a48),0,0.45,-0.64);
+ const t=modernToilet(false); t.scale.setScalar(1.05); t.children.slice(2,6).forEach(m=>m.visible=false); t.position.set(0,0,-0.3); g.add(t);
+ add(g,B(0.55,0.3,0.22),woodD,0,2.05,-0.5); add(g,B(0.04,0.15,0.15),metal,-0.2,1.85,-0.55); add(g,B(0.04,0.15,0.15),metal,0.2,1.85,-0.55);
+ add(g,new THREE.CylinderGeometry(0.025,0.025,1.4,10),metal,-0.12,1.2,-0.55);
+ const chain=add(g,new THREE.CylinderGeometry(0.006,0.006,0.8,6),metal,0.22,1.5,-0.4); const hnd=add(g,new THREE.CylinderGeometry(0.02,0.02,0.1,10),wood,0.22,1.08,-0.4);
+ UPD.push(tt=>{const s=0.06*Math.sin(tt*2.2); chain.rotation.z=s; hnd.position.x=0.22-0.4*Math.sin(s)*1;});}
+
+// ===== 10 Washlet 1980 =====
+{const g=sceneGroup(10); platform(g,0xdcecf3); const t=modernToilet(true); g.add(t);
+ add(g,B(0.08,0.03,0.04),M(0x9aa4ad),0.0,0.3,-0.08);
+ const drops=[]; for(let i=0;i<22;i++){const m=add(g,new THREE.SphereGeometry(0.014,8,6),M(0x5ab4f0,{emissive:0x2060a0})); m.userData.ph=i/22; drops.push(m);}
+ UPD.push(tt=>{const on=pulse(tt,126.6,130.9,.3); drops.forEach(m=>{const f=(tt*1.6+m.userData.ph)%1; m.visible=on>0.05; m.position.set(0.01*Math.sin(m.userData.ph*40),0.3+0.55*f-0.6*f*f,-0.06+0.12*f);});
+   t.rotation.y=0.25*Math.sin(tt*0.4);});
+ L('TOTO Washlet · 1980 🇯🇵',122.7,126.5,W3(10,0,1.25,0)); L('Semprotan air hangat 💧',126.5,130.8,W3(10,0,1.25,0),'gold');}
+
+// ===== 11 Jongkok vs duduk =====
+{const g=sceneGroup(11); platform(g,0xe3efe6,2.3);
+ const tile=M(0xffffff,{map:canvasTex(64,64,(c,w,h)=>{c.fillStyle='#dfe6ea';c.fillRect(0,0,w,h);c.strokeStyle='#b7c2c9';c.lineWidth=3;c.strokeRect(0,0,w,h);},4,4)});
+ add(g,B(1.5,0.03,1.5),tile,-0.95,0.015,0); add(g,B(1.5,0.03,1.5),tile,0.95,0.015,0);
+ const sq=new THREE.Group(); sq.position.set(-0.95,0.03,0.05); g.add(sq);
+ add(sq,B(0.46,0.05,0.75),ceramic,0,0.025,0); const hole=add(sq,new THREE.CylinderGeometry(0.11,0.11,0.012,28),dark,0,0.052,-0.06); hole.scale.z=1.7;
+ const rim=add(sq,new THREE.TorusGeometry(0.115,0.018,8,30),ceramic,0,0.055,-0.06); rim.rotation.x=Math.PI/2; rim.scale.y=1.7;
+ for(const s of [-1,1]) for(let k=0;k<5;k++) add(sq,B(0.1,0.015,0.02),M(0xd6dbe0),s*0.17,0.06,0.12+k*0.04);
+ const st=modernToilet(true); st.position.set(0.95,0.03,0.0); g.add(st);
+ UPD.push(tt=>{sq.rotation.y=st.rotation.y=0.25*Math.sin((tt-131)*0.5);});
+ L('Kloset jongkok',131.6,152.3,W3(11,-0.95,0.62,0.1)); L('Kloset duduk',131.6,152.3,W3(11,0.95,1.2,0));
+ L('✔ BAB lebih cepat',137.7,145,W3(11,-0.95,0.95,0.1),'green'); L('✔ Tak perlu mengejan kuat',139.6,145,W3(11,-0.85,0.25,0.75),'green');
+ L('* bukti masih terbatas',143.2,152.3,W3(11,-0.9,-0.05,1.1),'gold');
+ L('✔ Lebih nyaman',145.2,152.3,W3(11,1.2,0.75,0.3),'green'); L('✔ Mudah untuk yang sulit jongkok',147.9,152.3,W3(11,0.4,0.25,0.8),'green');}
+
+// ===== 12 Bola dunia 3,4 miliar =====
+{const g=sceneGroup(12);
+ const tex=canvasTex(512,256,(c,w,h)=>{c.fillStyle='#3a86c8';c.fillRect(0,0,w,h);c.fillStyle='#5fb35a';
+   const blobs=[[95,70,55,40],[120,150,30,55],[255,75,40,30],[270,140,40,55],[350,80,80,40],[390,170,30,22],[160,40,40,18],[470,190,20,15]];
+   for(const [x,y,rx,ry] of blobs){c.beginPath();c.ellipse(x,y,rx,ry,0.3,0,Math.PI*2);c.fill();}},1,1);
+ const globe=add(g,new THREE.SphereGeometry(1.0,48,32),M(0xffffff,{map:tex,roughness:.6}),0,1.05,0);
+ UPD.push(tt=>{globe.rotation.y=tt*0.35;});}
+
+// ---------- adegan: era, garis waktu, kamera ----------
+const ERA=['dari masa ke masa','± 2500 SM · Lembah Indus','Romawi Kuno','Setelah Romawi runtuh','Edinburgh, Skotlandia','1596 · Inggris','1775 · Inggris','1858 · London','Setelah 1858 · London','Mitos vs Fakta','1980 · Jepang','Sekarang','2024 · Dunia'];
+const TLL=['2500 SM','Romawi','Abad Tengah','1596','1775','1858','1980','Kini']; const TLI=[-1,0,1,2,2,3,4,5,5,5,6,7,7];
+TLL.forEach((s,i)=>{const x=(i/(TLL.length-1)*100)+'%'; const d=document.createElement('div'); d.className='dot'; d.style.left=x; $('tl').appendChild(d);
+  const l=document.createElement('div'); l.className='lab'; l.style.left=x; l.textContent=s; $('tl').appendChild(l);});
+const dots=[...$('tl').querySelectorAll('.dot')], labs=[...$('tl').querySelectorAll('.lab')];
+// [target y, jarak, azimut, elevasi, putaran/detik]
+const CAM=[[0.5,3.6,0.5,0.3,0.05],[0.3,7.2,0.35,0.55,0.02],[0.6,7.8,0.15,0.3,0.012],[0.85,6.4,0.3,0.25,0.025],[1.35,7.4,0.22,0.12,0.01],
+ [1.0,5.6,0.35,0.22,0.02],[0.75,4.6,0.15,0.12,0.02],[0.7,8.4,0.12,0.36,0.01],[0.7,8.0,0.0,0.32,0.012],[1.1,6.4,0.3,0.15,0.02],
+ [0.5,3.5,0.6,0.3,0.03],[0.45,7.8,0.0,0.45,0.0],[1.05,6.0,0.0,0.15,0.0]];
+const BG=[0xeaf0f4,0xf3e6cc,0xefe7d8,0xcdd1d5,0xbfc5cb,0xf0e5d0,0xe4eef3,0xd5d8c2,0xd9d3c8,0xebe7f2,0xe2f0f6,0xe6f2ea,0xdfe9f2].map(c=>new THREE.Color(c));
+function camState(i,t){const c=CAM[i]; return {x:i*9,y:c[0],d:c[1],az:c[2]+c[4]*(t-S[i]),el:c[3]};}
+function sceneIdx(t){let i=0; for(let j=0;j<S.length;j++) if(t>=S[j]-0.7) i=j; return i;}
+
+window.renderFrame=function(tv){
+  const t=tv-OFF; const i=sceneIdx(t);
+  let c=camState(i,t), bg=BG[i].clone();
+  if(i>0){const k=eio(seg(t,S[i]-0.7,S[i]+0.9)); if(k<1){const p=camState(i-1,S[i]-0.7); c={x:lerp(p.x,c.x,k),y:lerp(p.y,c.y,k),d:lerp(p.d,c.d,k)+Math.sin(k*Math.PI)*1.2,az:lerp(p.az,c.az,k),el:lerp(p.el,c.el,k)}; bg=BG[i-1].clone().lerp(BG[i],k);}}
+  scene.background=bg;
+  const tg=new THREE.Vector3(c.x,c.y,0);
+  cam.position.set(tg.x+c.d*Math.cos(c.el)*Math.sin(c.az),tg.y+c.d*Math.sin(c.el),tg.z+c.d*Math.cos(c.el)*Math.cos(c.az)); cam.lookAt(tg); cam.updateMatrixWorld();
+  sun.position.set(tg.x-3,tg.y+6,4); sun.target.position.copy(tg);
+  SC.forEach((g,j)=>{g.visible=Math.abs(j-i)<=1;});
+  UPD.forEach(f=>f(t));
+  renderer.render(scene,cam);
+  for(const l of LBL){const k=pulse(t,l.t0,l.t1,.3); if(k<=0.01){l.d.style.display='none';continue;}
+    const p=l.pos().project(cam); l.d.style.display='block'; l.d.style.left='0px'; const hw=l.d.offsetWidth/2+30, hh=l.d.offsetHeight/2; l.d.style.left=Math.min(W-hw,Math.max(hw,(p.x+1)/2*W))+'px'; l.d.style.top=Math.min(1400-hh,Math.max(345+hh,(1-p.y)/2*H-140))+'px';
+    l.d.style.opacity=k; l.d.style.transform=`translate(-50%,-50%) scale(${0.7+0.3*back(k)})`;}
+  // teks atas & garis waktu
+  $('era').textContent=ERA[i]; const ti=TLI[i];
+  dots.forEach((d,j)=>d.className='dot'+(j<=ti?' on':'')+(j===ti?' cur':'')); labs.forEach((d,j)=>d.className='lab'+(j===ti?' cur':''));
+  $('tlfill').style.width=(ti<0?0:ti/(TLL.length-1)*100)+'%';
+  // kartu & cap
+  const st=(id,a,b)=>{const k=pulse(t,a,b,.25); const e=$(id); e.style.opacity=k; const base=id.startsWith('stamp')?' rotate(-6deg)':''; e.style.transform=`translate(-50%,-50%)${base} scale(${lerp(1.6,1,back(seg(t,a,a+0.35)))})`;};
+  st('stampLaw',50.1,54.6); st('crap',109.6,113.3); st('stampMyth',113.3,116.2); st('ctl2',116.2,122.3);
+  const kc=pulse(t,154.6,163.6,.3); $('count').style.opacity=kc; $('count').style.transform='translate(-50%,-50%)';
+  $('cn').textContent=(3.4*eio(seg(t,154.8,157.6))).toFixed(1).replace('.',',')+' miliar';
+  let sub=''; for(const [a,b,txt] of DATA.cues) if(t>=a&&t<b) sub=txt; $('subt').innerHTML=sub?`<span>${sub}</span>`:'';
+  $('end').style.opacity=eio(seg(t,159.8,160.8)); $('top').style.opacity=1-seg(t,159.6,160.4);
+  $('fade').style.opacity=Math.max(seg(t,0,0)*0,1-seg(tv,0,0.5));
+  return true;
+};
+window.ready=true;
+</script></body></html>
