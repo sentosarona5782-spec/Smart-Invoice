@@ -1,0 +1,28 @@
+# Seri Animasi Tukang (efek suara saja)
+
+Tiga video vertikal 9:16 (1080×1920, 24 fps), tanpa narasi, musik, atau branding.
+Semua efek suara disintesis dengan kode (`sfxlib.py`, numpy), jadi gratis dan bebas lisensi.
+
+| Folder | Video | Durasi | Isi |
+|---|---|---|---|
+| `sloof/` | `rakit_besi_sloof_9x16.mp4` | 30 dtk | Ganjal beton → besi utama 4 Ø10 → sengkang Ø8 jarak 15 cm (10×10 cm) → ikat kawat → sambungan overlap 40 cm |
+| `dinding-hebel/` | `pasang_dinding_hebel_9x16.mp4` | 27 dtk | Adukan dasar → baris pertama → cek waterpass → perekat instan ±3 mm, susun selang-seling ½ blok, ketuk palu karet → cek tegak |
+| `cor-kolom/` | `bekisting_cor_kolom_9x16.mp4` | 30 dtk | Beton decking → bekisting multipleks + kayu pengaku → unting-unting → cor 1:2:3 bertahap, tusuk & ketuk → tunggu mengeras → bongkar → siram air |
+
+## Struktur
+- `common.js` / `common.css`: kerangka bersama (renderer, lantai, label, langkah, kamera, "SELESAI").
+- `sfxlib.py`: pustaka efek suara sintetis (dentang besi, kawat, palu kayu/karet, adukan, air, jam, dll.).
+- Tiap folder: `events.json` (waktu kejadian, dipakai bersama oleh `scene.js` dan `sfx.py` agar suara pas dengan gerakan), `index.html`, `scene.js`, `sfx.py`.
+
+## Cara membuat ulang
+```bash
+npm install
+python3 -m http.server 8769 &
+node render.js sloof sloof/video_raw.mp4 30 24
+./mix.sh sloof rakit_besi_sloof_9x16.mp4
+# dinding-hebel: durasi 27 · cor-kolom: durasi 30
+```
+
+## Catatan teknis
+Angka di label mengikuti praktik umum di lapangan: overlap 40 × diameter, perekat hebel ± 3 mm,
+1 m² ≈ 8,3 blok hebel 60×20, dan campuran beton 1:2:3. Untuk bangunan sungguhan, ikuti gambar dan hitungan struktur.
