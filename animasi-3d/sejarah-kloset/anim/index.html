@@ -190,7 +190,7 @@ const W3=(i,x,y,z)=>()=>new THREE.Vector3(i*9+x,y,z);
  const smell=[]; for(let i=0;i<14;i++){const m=add(g,new THREE.SphereGeometry(0.035,10,8),M(0x6bbf3a,{emissive:0x2a5010,transparent:true,opacity:.85})); m.userData.ph=i/14; smell.push(m);}
  UPD.push(tt=>{const on=pulse(tt,76.2,83.4,.4); smell.forEach(m=>{const f=(tt*0.35+m.userData.ph)%1; const u=lerp(1.0,0.56,f); const p=curve.getPoint(u);
    m.position.set(p.x+0.03*Math.sin(f*20),p.y,p.z+0.03*Math.cos(f*17)); m.visible=on>0.02; m.material.opacity=0.85*on*(1-seg(f,0.75,1));});});
- L('Alexander Cumming · 1775',71.7,76,W3(6,0,1.95,0)); L('Pipa leher angsa',73.5,76,W3(6,0.55,1.2,0.1),'gold');
+ L('Alexander Cumming · 1775',71.7,76,W3(6,0,1.95,0)); L('Pipa leher angsa',73.5,76,W3(6,0.72,0.42,0.1),'gold');
  L('Air = penyekat bau',76.1,79.8,W3(6,-0.28,0.08,0.2),'gold'); L('Bau tertahan ✖',77.5,79.8,W3(6,0.95,0.6,0.1),'red');
  L('Masih dipakai sampai sekarang ✔',79.9,83.4,W3(6,0,1.95,0),'green');}
 
