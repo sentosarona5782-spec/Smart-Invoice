@@ -1,0 +1,16 @@
+# Waktu mulai tiap adegan (detik), dari deteksi jeda
+# Adegan                 A        B
+1  Pembuka              0.00     0.00
+2  Mohenjo-daro         8.48     9.39
+3  Romawi              19.07    20.15
+4  Kemunduran          32.78    33.60
+4b Gardyloo            40.61    41.29
+5  Harington 1596      58.91    59.95
+6  Cumming 1775        70.99    72.35
+7  Great Stink 1858    83.62    85.17
+8  Bazalgette         100.45   102.24
+9  Mitos Crapper      109.38   111.47
+10 Washlet 1980       122.58   125.11
+11 Jongkok vs duduk   131.03   133.76
+12 Penutup            152.50   155.89
+# Total               166.32   170.16

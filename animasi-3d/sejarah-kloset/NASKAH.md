@@ -1,6 +1,6 @@
 # Naskah Video: "Sejarah Kloset dari Masa ke Masa"
 
-Format: MP4 vertikal 9:16 (1080×1920) · ± 2 menit 20 detik · Narator pria AI "Bayu" (ElevenLabs), gaya santai "kamu" · musik latar + subtitle · tanpa branding
+Format: MP4 vertikal 9:16 (1080×1920) · ± 2 menit 30 detik · Narator pria AI "Bayu" (ElevenLabs), gaya santai "kamu" · musik latar + subtitle · tanpa branding
 Gaya visual: ilustrasi 3D sederhana + garis waktu (timeline) di bagian atas
 
 | # | Visual (animasi 3D) | Narasi |
@@ -9,6 +9,7 @@ Gaya visual: ilustrasi 3D sederhana + garis waktu (timeline) di bagian atas
 | 2 | Timeline: **± 2500 SM**. Rumah bata Mohenjo-daro, jamban bata dengan saluran ke luar rumah | Sekitar empat ribu lima ratus tahun lalu, kota Mohenjo-daro di Lembah Indus sudah punya jamban di dalam rumah, lengkap dengan saluran pembuangan. Canggih banget untuk zamannya. |
 | 3 | Timeline: **Romawi Kuno**. Bangku batu panjang dengan banyak lubang berjejer, aliran air mengalir di bawahnya | Di zaman Romawi, ada toilet umum berisi puluhan dudukan yang berjejer tanpa sekat. Jadi, buang air sambil ngobrol bareng tetangga! Kotorannya dihanyutkan aliran air di bawahnya, tapi belum bisa disiram. |
 | 4 | Bangku Romawi retak dan meredup, saluran air runtuh | Setelah Romawi runtuh, saluran airnya ikut rusak. Selama berabad-abad, sanitasi di Eropa mundur jauh. |
+| 4b | Jendela lantai atas, pispot dimiringkan, orang di jalan menghindar; gelembung "GARDYLOO!" lalu cap "DILARANG · DENDA" | Di beberapa kota Eropa, seperti Edinburgh di Skotlandia, isi pispot kadang dibuang dari jendela ke jalan, sambil berteriak "Gardyloo!" sebagai peringatan. Tapi sebenarnya, kebiasaan ini dilarang dan bisa didenda. Menurut sejarawan, kejadiannya juga tidak sesering yang dibayangkan. |
 | 5 | Timeline: **1596**. Toilet kayu Harington dengan tangki air di atas, ikon "± 28 liter / siram" | Tahun 1596, Sir John Harington, anak baptis Ratu Elizabeth I, merancang toilet siram pertama. Tapi, sekali siram butuh sekitar 28 liter air! |
 | 6 | Timeline: **1775**. Potongan pipa leher angsa (S-bend) transparan: air tertahan di lekukan, panah bau tertahan ✖ | Tahun 1775, Alexander Cumming mendapat paten toilet siram dengan pipa leher angsa. Air yang tertahan di lekukan pipa menahan bau dari saluran. Prinsip ini masih dipakai sampai sekarang. |
 | 7 | Timeline: **1858**. Sungai kecokelatan, garis bau hijau naik, ikon kuman "kolera ×3" | Tapi masalahnya belum selesai. Tahun 1858, Sungai Thames di London penuh limbah mentah, dan baunya menyengat satu kota. Peristiwa ini disebut The Great Stink. Sebelumnya, London sudah tiga kali dilanda wabah kolera. |
@@ -24,6 +25,10 @@ Gaya visual: ilustrasi 3D sederhana + garis waktu (timeline) di bagian atas
 - Data persentase kloset jongkok/duduk di Indonesia
 
 ## Sumber
+- The Scotsman – Gardyloo: https://www.scotsman.com/whats-on/arts-and-entertainment/gardyloo-the-grim-story-of-unsanitary-edinburgh-1480434
+- Durham University thesis (Edinburgh & York 1560–1700): https://etheses.durham.ac.uk/id/eprint/7016/1/Environmental_Regulation_in_Edinburgh_and_York%2C_c.1560-c.1700.pdf
+- Today I Found Out – throwing waste from windows: https://www.todayifoundout.com/?p=53289
+- Tastes of History – medieval waste myths: https://www.tastesofhistory.co.uk/post/dispelling-some-myths-medieval-waste-mismanagement
 - Science Museum – A flushing story: https://blog.sciencemuseum.org.uk/a-flushing-story/
 - History.com – Who invented the flush toilet: https://www.history.com/articles/who-invented-the-flush-toilet
 - History Hit – Alexander Cummings: https://www.historyhit.com/alexander-cummings-the-scottish-pioneer-of-the-flush-toilet/
