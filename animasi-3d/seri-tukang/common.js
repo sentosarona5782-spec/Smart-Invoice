@@ -38,8 +38,8 @@ export async function setup(o) {
   function drawK(m, k) { m.geometry.setDrawRange(0, Math.floor(cl(k) * m.userData.n) * 36); show(m, k); }
   function box(w, h, d, mat, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; scene.add(m); return m; }
 
-  const LBL = []; function L(txt, t0, t1, x, y, z, cls = '') { const d = document.createElement('div'); d.className = 'lbl ' + cls; d.innerHTML = txt; $('labels').appendChild(d); LBL.push({ d, t0, t1, p: new THREE.Vector3(x, y, z) }); }
-  const nSteps = o.steps.filter(s => s[1]).length; for (let i = 0; i < nSteps; i++) { const d = document.createElement('div'); d.className = 'd'; $('prog').appendChild(d); }
+  const LBL = []; function L(txt, t0, t1, x, y, z, cls = '', view = null) { const d = document.createElement('div'); d.className = 'lbl ' + cls; d.innerHTML = txt; $('labels').appendChild(d); LBL.push({ d, t0, t1, p: new THREE.Vector3(x, y, z), view }); }
+  const nSteps = o.noProg ? 0 : o.steps.filter(s => s[1]).length; for (let i = 0; i < nSteps; i++) { const d = document.createElement('div'); d.className = 'd'; $('prog').appendChild(d); }
   const CAMS = o.cams; const cs = (i, t) => { const c = CAMS[i]; return { tg: c[1], d: c[2], az: c[3] + c[5] * (t - c[0]), el: c[4] }; };
   function camAt(t) { let i = 0; CAMS.forEach((c, j) => { if (t >= c[0]) i = j; }); const cur = cs(i, t); if (i === 0) return cur;
     const p = cs(i - 1, CAMS[i][0]), k = eio(seg(t, CAMS[i][0], CAMS[i][0] + 1.0));
@@ -49,12 +49,12 @@ export async function setup(o) {
   function run(update) {
     window.renderFrame = t => {
       update(t);
-      const c = camAt(t), tg = new THREE.Vector3(...c.tg);
+      if (o.render) o.render(t); else { const c = camAt(t), tg = new THREE.Vector3(...c.tg);
       cam.position.set(tg.x + c.d * Math.cos(c.el) * Math.sin(c.az), tg.y + c.d * Math.sin(c.el), tg.z + c.d * Math.cos(c.el) * Math.cos(c.az)); cam.lookAt(tg); cam.updateMatrixWorld();
-      renderer.render(scene, cam);
-      for (const l of LBL) { const k = pulse(t, l.t0, l.t1); if (k <= 0.01) { l.d.style.display = 'none'; continue; } const p = l.p.clone().project(cam);
+      renderer.render(scene, cam); }
+      for (const l of LBL) { const k = pulse(t, l.t0, l.t1); if (k <= 0.01) { l.d.style.display = 'none'; continue; } const v = l.view, p = l.p.clone().project(v ? v.cam : cam);
         l.d.style.display = 'block'; l.d.style.left = '0px'; const hw = l.d.offsetWidth / 2 + 30, hh = l.d.offsetHeight / 2;
-        l.d.style.left = Math.min(W - hw, Math.max(hw, (p.x + 1) / 2 * W)) + 'px'; l.d.style.top = Math.min(1330 - hh, Math.max(330 + hh, (1 - p.y) / 2 * H - 60)) + 'px';
+        l.d.style.left = Math.min(W - hw, Math.max(hw, (p.x + 1) / 2 * W)) + 'px'; l.d.style.top = (v ? Math.min(v.y0 + v.h - hh - 12, Math.max(v.y0 + hh + 12, v.y0 + (1 - p.y) / 2 * v.h)) : Math.min(1330 - hh, Math.max(330 + hh, (1 - p.y) / 2 * H - 60))) + 'px';
         l.d.style.opacity = k; l.d.style.transform = `translate(-50%,-50%) scale(${0.7 + 0.3 * back(k)})`; }
       let s = '', si = 0; o.steps.forEach(([a, txt]) => { if (t >= a) { s = txt; } }); si = o.steps.filter(([a, txt]) => txt && t >= a).length;
       $('step').innerHTML = s; $('step').style.display = s ? 'block' : 'none';
@@ -64,5 +64,5 @@ export async function setup(o) {
     };
     window.ready = true;
   }
-  return { E, scene, cam, renderer, hemi, sun, M, mats, rrect, tube, drawK, show, box, L, run };
+  return { E, scene, cam, renderer, floor, hemi, sun, M, mats, rrect, tube, drawK, show, box, L, run };
 }

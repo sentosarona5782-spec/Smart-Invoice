@@ -9,6 +9,7 @@ Semua efek suara disintesis dengan kode (`sfxlib.py`, numpy), jadi gratis dan be
 | `dinding-hebel/` | `pasang_dinding_hebel_9x16.mp4` | 27 dtk | Adukan dasar → baris pertama → cek waterpass → perekat instan ±3 mm, susun selang-seling ½ blok, ketuk palu karet → cek tegak |
 | `cor-kolom/` | `bekisting_cor_kolom_9x16.mp4` | 30 dtk | Beton decking → bekisting multipleks + kayu pengaku → unting-unting → cor 1:2:3 bertahap, tusuk & ketuk → tunggu mengeras → bongkar → siram air |
 | `atap-baja-ringan/` | `pasang_atap_baja_ringan_9x16.mp4` | 53 dtk | Atap pelana: kuda-kuda baja ringan + angkur → aluminium foil (di atas kuda-kuda, di bawah reng, overlap) → reng baja ringan → genteng morando dari bawah ke atas → nok |
+| `benar-salah/` | `benar_vs_salah_cakar_ayam_9x16.mp4` | 51 dtk | Layar terbagi (atas SALAH, bawah BENAR): besi menempel tanah vs diganjal beton decking · tanpa lantai kerja vs pasir + lantai kerja · besi kolom lurus vs kaki ditekuk & diikat |
 
 ## Struktur
 - `common.js` / `common.css`: kerangka bersama (renderer, lantai, label, langkah, kamera, "SELESAI").

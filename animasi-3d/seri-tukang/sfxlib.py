@@ -162,3 +162,30 @@ def clink(f=None):
 def whoosh(d=0.9):
     t = tt(d); env = np.sin(np.pi * t / d) ** 2
     return bandnoise(d, 300, 2500) * env * 0.6
+
+
+def buzzer(d=0.75):
+    """Bunyi 'salah': dua dengung kasar."""
+    t = tt(d); sq = np.sign(np.sin(2 * np.pi * 140 * t)) + np.sign(np.sin(2 * np.pi * 147 * t))
+    gate = ((t % 0.37) < 0.3).astype(float)
+    return fade(0.5 * sq * gate, 0.01, 0.05)
+
+
+def crack(d=0.9):
+    """Beton retak: letupan tajam + gemuruh rendah."""
+    out = 0.5 * bandnoise(d, 40, 250) * np.exp(-4 * tt(d))
+    for k in range(6):
+        c = bandnoise(0.03, 1500, 9000) * np.exp(-150 * tt(0.03)) * rng.uniform(0.5, 1); i = int(rng.uniform(0, d * 0.7) * SR); out[i:i + len(c)] += c
+    return out
+
+
+def sizzle(d):
+    return fade(bandnoise(d, 4000, 10000) * 0.3, 0.3, 0.3)
+
+
+def soak(d):
+    """Air semen meresap ke tanah: gemericik pelan."""
+    s = 0.4 * bandnoise(d, 150, 1200)
+    for _ in range(int(d * 6)):
+        bt = tt(0.06); f0 = rng.uniform(250, 500); b = np.sin(2 * np.pi * np.cumsum(f0 * (1 + 2 * bt)) / SR) * np.exp(-50 * bt); i = int(rng.uniform(0, d - 0.07) * SR); s[i:i + len(b)] += 0.4 * b
+    return fade(s, 0.3, 0.4)
