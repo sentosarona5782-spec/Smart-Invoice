@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>How to Build a Pad Footing for a 2-Storey House</title>
+<style>
+  html,body{margin:0;background:#111;}
+  canvas{display:block;height:100vh;width:auto;margin:0 auto;}
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Vertical (9:16) tutorial: building a pad footing (footplat) for a typical 2-storey house,
+// shown as a cross-section. Sizes are common examples, not a structural design.
+// draw(t) is deterministic; window.SFX lists sound events for audio.py.
+const W = 1080, H = 1920, DURATION = 89;
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const FONT = 'Inter, "DejaVu Sans", sans-serif';
+
+// ---------- helpers ----------
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const prog = (t, s, d) => clamp((t - s) / d);
+const lerp = (a, b, p) => a + (b - a) * p;
+const easeOut = p => 1 - Math.pow(1 - p, 3);
+const easeInOut = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+const easeBack = p => { const c1 = 1.70158, c3 = c1 + 1; return p <= 0 ? 0 : 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+const win = (t, a, b, r = 0.4) => clamp(Math.min((t - a) / r, (b - t) / r));
+function rng(seed) {
+  return function () {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let x = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x;
+    return ((x ^ x >>> 14) >>> 0) / 4294967296;
+  };
+}
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function wrap(text, maxW) {
+  const words = text.split(' '); const lines = []; let line = '';
+  for (const w of words) {
+    const test = line ? line + ' ' + w : w;
+    if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = w; } else line = test;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+function line(x0, y0, x1, y1) { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+function arrowHead(x, y, ang, s) {
+  ctx.beginPath(); ctx.moveTo(x, y);
+  ctx.lineTo(x - Math.cos(ang - 0.45) * s, y - Math.sin(ang - 0.45) * s);
+  ctx.lineTo(x - Math.cos(ang + 0.45) * s, y - Math.sin(ang + 0.45) * s); ctx.fill();
+}
+
+const C = {
+  ink: '#1E2A38', sub: '#4A5A6C', accent: '#E07A2E', accent2: '#1F8FBF',
+  soilTop: '#7B5A3A', soil: '#94714B', pit: '#5A4029', grass: '#6DBE5A', grassDark: '#57A447',
+  sand: '#E3C98F', lean: '#9DA3A8', concrete: '#B9BEC3', steel: '#3B4148', steelHi: '#8A939C',
+  wood: '#C08A4E', woodDark: '#8C5F30', backfill: '#A07C55', wire: '#D7DCE0'
+};
+
+// ---------- timeline ----------
+const S = [5, 14.5, 24, 33.5, 43, 52.5, 62, 71.5];
+const OUTRO = 81;
+const stepEnd = i => i < S.length - 1 ? S[i + 1] : OUTRO;
+const STEPS = [
+  { short: 'Dig', title: 'Set out & dig', text: 'Mark the column grid with stakes and string lines. Dig a 120 × 120 cm pit about 150 cm deep, down to firm soil.' },
+  { short: 'Base', title: 'Sand & lean concrete', text: 'Spread 10 cm of compacted sand, then pour 5 cm of lean concrete to make a clean, level working base.' },
+  { short: 'Mesh', title: 'Footing rebar mesh', text: 'Tie a mesh of D13 bars at 150 mm both ways. Set it on 5 cm concrete spacers so the steel stays fully covered.' },
+  { short: 'Cage', title: 'Column cage', text: 'Lower a 30 × 30 cm cage of 8 D13 bars with Ø8 stirrups at 100 to 150 mm. Hook it into the mesh and brace it plumb.' },
+  { short: 'Pour', title: 'Pour the footing', text: 'Fix formwork for a 100 × 100 × 25 cm pad. Pour K-250 concrete and vibrate it to drive out air pockets.' },
+  { short: 'Column', title: 'Column stub', text: 'Close the column formwork, check it is plumb on two sides, then pour up to the tie beam (sloof) level.' },
+  { short: 'Cure', title: 'Cure & backfill', text: 'Keep the concrete wet for 7 days. Strip the forms, then backfill in 20 cm layers and compact each one.' },
+  { short: 'Sloof', title: 'Ready for the sloof', text: 'Leave the column bars sticking up to join the tie beam and the column above. The footing now carries both floors.' }
+];
+
+// ---------- geometry (4.5 px per cm) ----------
+const PX = 4.5, GY = 860;
+const yAt = cm => GY + cm * PX;                // depth below ground in cm
+const PIT = { x0: 270, x1: 810, y1: yAt(165) };
+const SAND = [yAt(165), yAt(155)];
+const LEAN = [yAt(155), yAt(150)];
+const FOOT = { x0: 315, x1: 765, y0: yAt(125), y1: yAt(150) };
+const COL = { x0: 472.5, x1: 607.5, top: yAt(30) };
+const MESH_Y = yAt(145) - 3;                    // 5 cm cover
+const DOTS = []; for (let i = 0; i < 7; i++) DOTS.push(337 + i * 67.66);
+const BARS = [495, 540, 585];
+const BAR_TOP = 720;
+const STIRRUPS = []; { let y = FOOT.y0 - 25; for (let i = 0; y > COL.top - 40; i++) { STIRRUPS.push(y); y -= i < 3 ? 45 : 67.5; } }
+const BACKFILL_TOP = COL.top;
+
+// ---------- deterministic extras + sound timeline ----------
+const R = rng(11);
+const SFX = [];
+const sfx = (type, t, o = {}) => SFX.push(Object.assign({ type, t }, o));
+
+const DIRT = [];
+for (let i = 0; i < 26; i++) DIRT.push({ t: 9.0 + i * 0.17, left: i % 2 === 0, r: 5 + R() * 5, h: 120 + R() * 80 });
+const SPACERS = [380, 540, 700];
+const TIES = DOTS.map((x, i) => ({ x, t: 28.9 + i * 0.3 }));
+
+// Tags: labels with leader lines, shown during their step
+const TAGS = [
+  { step: 0, t: 7.6, text: 'Stakes & string line', bx: 610, by: 690, ax: 845, ay: 795 },
+  { step: 1, t: 16.4, text: '10 cm compacted sand', bx: 320, by: 1370, ax: 430, ay: 1580 },
+  { step: 1, t: 21.0, text: '5 cm lean concrete', bx: 420, by: 1450, ax: 640, ay: 1546 },
+  { step: 2, t: 26.0, text: 'D13 @ 150 mm both ways', bx: 300, by: 1290, ax: 540, ay: MESH_Y - 6 },
+  { step: 2, t: 27.2, text: '5 cm concrete spacer', bx: 520, by: 1380, ax: 700, ay: 1525 },
+  { step: 3, t: 37.0, text: '8 D13 main bars', bx: 640, by: 1080, ax: 585, ay: 1120 },
+  { step: 3, t: 38.2, text: 'Ø8 stirrups @ 100–150', bx: 640, by: 1200, ax: 592, ay: STIRRUPS[4] },
+  { step: 3, t: 39.2, text: '30 cm hooks', bx: 300, by: 1390, ax: 380, ay: FOOT.y1 - 38 },
+  { step: 4, t: 46.5, text: 'K-250 concrete', bx: 330, by: 1290, ax: 420, ay: 1480 },
+  { step: 5, t: 55.0, text: '30 × 30 cm column', bx: 640, by: 1150, ax: 625, ay: 1200 },
+  { step: 5, t: 58.0, text: 'Stop at sloof level', bx: 640, by: 960, ax: 608, ay: COL.top },
+  { step: 6, t: 69.5, text: 'Compact every 20 cm', bx: 640, by: 1260, ax: 790, ay: 1330 },
+  { step: 7, t: 73.5, text: 'Sloof tie beam 20 × 30 cm', bx: 40, by: 1030, ax: 200, ay: 985 },
+  { step: 7, t: 74.6, text: 'Lap length ≥ 40d', bx: 650, by: 640, ax: 585, ay: 735 }
+];
+
+sfx('whoosh', 0.6, { vol: 0.5, dur: 1.2 });
+sfx('pop', 0.5, { vol: 0.5 });
+S.forEach(s => { sfx('whoosh', s - 0.1, { vol: 0.4, dur: 0.8 }); sfx('pop', s + 0.15, { vol: 0.5 }); });
+TAGS.forEach(g => sfx('pop', g.t, { vol: 0.28, pitch: 1.3 }));
+// step 1: stakes, string, digging
+[5.8, 6.1, 6.6, 6.9].forEach(t => sfx('knock', t, { vol: 0.6 }));
+sfx('twang', 7.4, { vol: 0.4 });
+for (let t = 9.0; t < 13.6; t += 0.62) sfx('dig', t, { vol: 0.55, pitch: 0.85 + R() * 0.3 });
+// step 2: sand, tamper, lean concrete
+sfx('pour', 15.3, { dur: 2.2, vol: 0.35, grain: 1 });
+[17.9, 18.4, 18.9, 19.4].forEach(t => sfx('thump', t, { vol: 0.6 }));
+sfx('slosh', 20.0, { dur: 2.6, vol: 0.45 });
+// step 3: spacers, bars, ties
+SPACERS.forEach((x, i) => sfx('tok', 24.6 + i * 0.25, { vol: 0.45 }));
+DOTS.forEach((x, i) => sfx('clink', 25.4 + i * 0.3 + 0.35, { vol: 0.45, pitch: 0.9 + R() * 0.3 }));
+sfx('clink', 28.3, { vol: 0.55, pitch: 0.7 });
+TIES.forEach(k => sfx('twist', k.t, { vol: 0.35 }));
+// step 4: cage
+sfx('creak', 34.2, { dur: 2.2, vol: 0.25 });
+sfx('clink', 36.4, { vol: 0.7, pitch: 0.6 });
+STIRRUPS.forEach((y, i) => sfx('clink', 36.9 + i * 0.28, { vol: 0.35, pitch: 1.2 + R() * 0.3 }));
+[40.3, 40.6].forEach(t => sfx('knock', t, { vol: 0.5 }));
+// step 5: forms, pour, vibrate
+[43.7, 44.0, 44.5, 44.8].forEach(t => sfx('knock', t, { vol: 0.55 }));
+sfx('slosh', 45.4, { dur: 4.2, vol: 0.5 });
+sfx('buzz', 49.4, { dur: 2.5, vol: 0.4 });
+// step 6: column forms, pour, vibrate
+[53.2, 53.5, 54.0, 54.3, 54.9, 55.2].forEach(t => sfx('knock', t, { vol: 0.5 }));
+sfx('slosh', 56.0, { dur: 3.6, vol: 0.45 });
+sfx('buzz', 59.7, { dur: 2.0, vol: 0.35 });
+// step 7: curing, days, strip, backfill
+sfx('spray', 62.6, { dur: 1.9, vol: 0.35 });
+for (let d = 0; d < 7; d++) sfx('tick', 64.5 + d * 0.4, { vol: 0.4, pitch: 1 + d * 0.06 });
+[67.6, 67.9].forEach(t => sfx('knock', t, { vol: 0.5, pitch: 0.8 }));
+sfx('pour', 68.3, { dur: 3.3, vol: 0.3, grain: 1 });
+for (let t = 68.8; t < 71.4; t += 0.45) sfx('thump', t, { vol: 0.45 });
+// step 8 and outro
+sfx('slosh', 72.2, { dur: 1.6, vol: 0.3 });
+sfx('rise', 75.0, { dur: 1.6, vol: 0.4 });
+sfx('chime', 77.0, { vol: 0.4 });
+sfx('chime', 81.2, { vol: 0.5 });
+for (let i = 0; i < 4; i++) sfx('tick', 82.2 + i * 0.6, { vol: 0.45 });
+sfx('pop', 85.0, { vol: 0.35 });
+
+// soil texture
+const ROCKS = [];
+const R2 = rng(5);
+for (let i = 0; i < 170; i++) ROCKS.push([R2() * W, GY + 20 + R2() * (H - GY - 20), 3 + R2() * 9, R2() < 0.5]);
+
+// ---------- state ----------
+const digP = t => easeInOut(prog(t, 8.8, 4.9));
+const sandP = t => easeOut(prog(t, 15.3, 2.2));
+const leanP = t => easeInOut(prog(t, 20.0, 2.6));
+const cageOff = t => lerp(-760, 0, easeInOut(prog(t, 34.2, 2.2)));
+const footFormP = t => easeOut(prog(t, 43.5, 1.4));
+const footPour = t => easeInOut(prog(t, 45.5, 4.0));
+const colFormP = t => easeOut(prog(t, 53.0, 1.6));
+const colPour = t => easeInOut(prog(t, 56.0, 3.6));
+const stripP = t => easeInOut(prog(t, 67.5, 0.8));
+const backP = t => easeInOut(prog(t, 68.3, 3.3));
+const sloofP = t => easeInOut(prog(t, 72.2, 1.6));
+
+// ---------- drawing ----------
+function drawSky(t) {
+  const g = ctx.createLinearGradient(0, 0, 0, GY);
+  g.addColorStop(0, '#BFE0FB'); g.addColorStop(1, '#F2F8FD');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, GY);
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  [[120, 580, 0.7, 8], [760, 600, 0.55, 5]].forEach(([cx, cy, s, sp]) => {
+    const x = ((cx + t * sp) % (W + 300)) - 150;
+    ctx.save(); ctx.translate(x, cy); ctx.scale(s, s); ctx.beginPath();
+    ctx.moveTo(38, 0); ctx.arc(0, 0, 38, 0, 7); ctx.moveTo(93, -18); ctx.arc(45, -18, 48, 0, 7);
+    ctx.moveTo(131, 0); ctx.arc(95, 0, 36, 0, 7); ctx.rect(0, 0, 95, 36); ctx.fill(); ctx.restore();
+  });
+  ctx.fillStyle = '#CFE6C4';
+  ctx.beginPath(); ctx.moveTo(0, GY);
+  for (let x = 0; x <= W; x += 20) ctx.lineTo(x, GY - 45 - 22 * Math.sin(x / 210) - 10 * Math.sin(x / 70));
+  ctx.lineTo(W, GY); ctx.fill();
+}
+
+function drawSoil() {
+  ctx.fillStyle = C.soil; ctx.fillRect(0, GY, W, H - GY);
+  ctx.fillStyle = C.soilTop; ctx.fillRect(0, GY, W, 90);
+  for (const [x, y, r, dark] of ROCKS) {
+    ctx.fillStyle = dark ? 'rgba(60,40,20,0.22)' : 'rgba(255,240,210,0.13)';
+    ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.65, 0, 0, 7); ctx.fill();
+  }
+}
+
+function pitDepthY(t) { return lerp(GY, PIT.y1, digP(t)); }
+
+function drawPit(t) {
+  const by = pitDepthY(t);
+  if (by <= GY + 1) return;
+  ctx.fillStyle = C.pit; ctx.fillRect(PIT.x0, GY, PIT.x1 - PIT.x0, by - GY);
+  ctx.fillStyle = 'rgba(0,0,0,0.12)';
+  for (let y = GY + 30; y < by; y += 60) ctx.fillRect(PIT.x0, y, PIT.x1 - PIT.x0, 3);
+  ctx.strokeStyle = 'rgba(40,25,10,0.6)'; ctx.lineWidth = 4;
+  line(PIT.x0, GY, PIT.x0, by); line(PIT.x1, GY, PIT.x1, by); line(PIT.x0, by, PIT.x1, by);
+}
+
+function drawPiles(t) {
+  const h = 70 * digP(t) * (1 - backP(t));
+  if (h <= 0.5) return;
+  ctx.fillStyle = C.soilTop;
+  [[140, 1], [940, 1]].forEach(([cx]) => {
+    ctx.beginPath(); ctx.moveTo(cx - 120, GY); ctx.quadraticCurveTo(cx, GY - h * 2, cx + 120, GY); ctx.fill();
+  });
+}
+
+function drawStakes(t) {
+  const a = prog(t, 5.5, 0.4) * (1 - prog(t, 66.5, 0.8));
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a;
+  [[225, 5.6], [855, 6.5]].forEach(([x, st]) => {
+    const p = easeOut(prog(t, st, 0.5));
+    ctx.fillStyle = C.woodDark; ctx.fillRect(x - 6, lerp(700, 772, p), 12, 100);
+    ctx.fillStyle = C.wood; ctx.fillRect(x - 40, 788, 80, 14 * p);
+  });
+  const sp = easeInOut(prog(t, 7.2, 0.6));
+  if (sp > 0) {
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3;
+    line(225, 795, lerp(225, 855, sp), 795 + Math.sin(t * 30) * 2 * (1 - prog(t, 7.8, 0.6)));
+    ctx.fillStyle = C.accent;
+    if (sp >= 1) { [PIT.x0, PIT.x1, 540].forEach(x => { ctx.fillRect(x - 2, 787, 4, 16); }); }
+    // plumb bob at column centre
+    const pb = prog(t, 7.8, 0.5);
+    if (pb > 0) { ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2; line(540, 795, 540, 795 + 50 * pb); ctx.fillStyle = C.accent; ctx.beginPath(); ctx.moveTo(533, 795 + 50 * pb); ctx.lineTo(547, 795 + 50 * pb); ctx.lineTo(540, 812 + 50 * pb); ctx.fill(); }
+  }
+  ctx.restore();
+}
+
+function drawDigging(t) {
+  const a = win(t, 8.8, 13.9, 0.3);
+  if (a <= 0) return;
+  const by = pitDepthY(t);
+  ctx.save(); ctx.globalAlpha = a;
+  const sw = Math.sin(t * 10);
+  ctx.translate(470 + 40 * Math.sin(t * 2.3), by - 10); ctx.rotate(-0.6 + 0.35 * sw);
+  ctx.strokeStyle = '#6E4A2E'; ctx.lineWidth = 9; ctx.lineCap = 'round'; line(0, 0, 0, -150);
+  ctx.fillStyle = '#9AA3AB'; ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(18, 0); ctx.lineTo(12, 30); ctx.lineTo(0, 38); ctx.lineTo(-12, 30); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#6E4A2E'; ctx.lineWidth = 7; line(-14, -150, 14, -150);
+  ctx.restore();
+  for (const d of DIRT) {
+    const u = (t - d.t) / 0.8; if (u < 0 || u > 1) continue;
+    const sx = 480, sy = lerp(GY, by, prog(d.t, 8.8, 4.9)) - 10;
+    const ex = d.left ? 160 : 920, ey = GY - 20;
+    ctx.fillStyle = C.soilTop;
+    ctx.beginPath(); ctx.arc(lerp(sx, ex, u), lerp(sy, ey, u) - Math.sin(u * Math.PI) * d.h, d.r, 0, 7); ctx.fill();
+  }
+}
+
+function drawTamper(t, x, y, a) {
+  if (a <= 0) return;
+  const bounce = Math.abs(Math.sin(t * Math.PI / 0.5)) * 18;
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y - bounce);
+  ctx.fillStyle = '#E3A23B'; roundRect(-34, -48, 68, 36, 8); ctx.fill();
+  ctx.fillStyle = '#4A4F55'; ctx.fillRect(-46, -12, 92, 12);
+  ctx.strokeStyle = '#4A4F55'; ctx.lineWidth = 6; line(10, -48, 40, -110); line(28, -112, 56, -104);
+  ctx.restore();
+}
+
+function drawBase(t) {
+  const sp = sandP(t);
+  if (sp > 0) {
+    const h = (SAND[0] - SAND[1]) * sp;
+    ctx.fillStyle = C.sand; ctx.fillRect(PIT.x0, SAND[0] - h, PIT.x1 - PIT.x0, h);
+    ctx.fillStyle = 'rgba(150,110,50,0.25)';
+    for (let x = PIT.x0 + 8; x < PIT.x1; x += 17) for (let y = SAND[0] - 6; y > SAND[0] - h; y -= 11) ctx.fillRect(x + (y % 7), y, 3, 3);
+    // falling sand
+    if (t < 17.6 && t > 15.2) {
+      ctx.fillStyle = C.sand; ctx.globalAlpha = win(t, 15.2, 17.6, 0.2);
+      for (let k = 0; k < 40; k++) { const u = ((t * 1.3 + k * 0.137) % 1); ctx.fillRect(300 + (k * 53) % 480, lerp(GY, SAND[0] - h, u), 4, 4); }
+      ctx.globalAlpha = 1;
+    }
+  }
+  drawTamper(t, 400 + 180 * prog(t, 17.8, 1.8), SAND[1], win(t, 17.7, 19.8, 0.25));
+  const lp = leanP(t);
+  if (lp > 0) {
+    const w = (PIT.x1 - PIT.x0) * lp;
+    ctx.fillStyle = C.lean; ctx.fillRect(PIT.x0, LEAN[1], w, LEAN[0] - LEAN[1]);
+    ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(PIT.x0, LEAN[1], w, 3);
+  }
+}
+
+function drawMesh(t) {
+  // spacers
+  SPACERS.forEach((x, i) => {
+    const s = easeBack(prog(t, 24.6 + i * 0.25, 0.35)); if (s <= 0) return;
+    ctx.fillStyle = '#8F969C'; ctx.fillRect(x - 14 * s, FOOT.y1 - 22 * s, 28 * s, 22 * s);
+  });
+  // bars running into the page (dots)
+  DOTS.forEach((x, i) => {
+    const p = easeInOut(prog(t, 25.4 + i * 0.3, 0.35)); if (p <= 0) return;
+    const y = lerp(1250, MESH_Y, p);
+    ctx.fillStyle = C.steel; ctx.beginPath(); ctx.arc(x, y, 8, 0, 7); ctx.fill();
+    ctx.fillStyle = C.steelHi; ctx.beginPath(); ctx.arc(x - 2.5, y - 2.5, 2.5, 0, 7); ctx.fill();
+  });
+  // bar in the plane of the section, with upturned ends
+  const p = easeInOut(prog(t, 27.9, 0.45));
+  if (p > 0) {
+    const y = lerp(1250, MESH_Y - 12, p);
+    ctx.strokeStyle = C.steel; ctx.lineWidth = 11; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(330, y - 50); ctx.lineTo(330, y); ctx.lineTo(750, y); ctx.lineTo(750, y - 50); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(330, y - 2); ctx.lineTo(750, y - 2); ctx.stroke();
+  }
+  // tie wires
+  TIES.forEach(k => {
+    const s = easeBack(prog(t, k.t, 0.3)); if (s <= 0) return;
+    ctx.strokeStyle = C.wire; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(k.x, MESH_Y - 6, 11 * s, -2.4, -0.7); ctx.stroke();
+  });
+}
+
+function drawCage(t) {
+  const off = cageOff(t);
+  if (t < 34.1) return;
+  ctx.save(); ctx.translate(0, off);
+  ctx.strokeStyle = C.steel; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // outer bars with 30 cm hooks, middle bar hook toward the viewer
+  const hookY = FOOT.y1 - 38;
+  ctx.beginPath(); ctx.moveTo(BARS[0], BAR_TOP); ctx.lineTo(BARS[0], hookY); ctx.lineTo(BARS[0] - 30 * PX, hookY); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(BARS[2], BAR_TOP); ctx.lineTo(BARS[2], hookY); ctx.lineTo(BARS[2] + 30 * PX, hookY); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(BARS[1], BAR_TOP); ctx.lineTo(BARS[1], hookY); ctx.stroke();
+  ctx.fillStyle = C.steel; ctx.beginPath(); ctx.arc(BARS[1], hookY, 9, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 3;
+  BARS.forEach(x => line(x - 2, BAR_TOP, x - 2, hookY));
+  ctx.restore();
+  // stirrups (tied once the cage is down)
+  STIRRUPS.forEach((y, i) => {
+    const s = easeBack(prog(t, 36.9 + i * 0.28, 0.3)); if (s <= 0) return;
+    ctx.save(); ctx.translate(540, y); ctx.scale(s, 1);
+    ctx.strokeStyle = '#59616A'; ctx.lineWidth = 6; line(-54, 0, 54, 0);
+    ctx.restore();
+  });
+  // braces to the pit walls
+  const b = easeOut(prog(t, 40.1, 0.5)) * (1 - stripP(t));
+  if (b > 0) {
+    ctx.save(); ctx.globalAlpha = b; ctx.strokeStyle = C.wood; ctx.lineWidth = 12; ctx.lineCap = 'butt';
+    line(PIT.x0, 1000, lerp(PIT.x0, BARS[0] - 8, b), lerp(1000, 1060, b));
+    line(PIT.x1, 1000, lerp(PIT.x1, BARS[2] + 8, b), lerp(1000, 1060, b));
+    ctx.restore();
+  }
+}
+
+function drawForms(t) {
+  const a = 1 - stripP(t);
+  const f = footFormP(t);
+  if (f > 0 && a > 0) {
+    ctx.save(); ctx.globalAlpha = a;
+    const dy = (1 - f) * -300 - stripP(t) * 200;
+    ctx.fillStyle = C.wood;
+    ctx.fillRect(FOOT.x0 - 14, FOOT.y0 - 18 + dy, 14, FOOT.y1 - FOOT.y0 + 18);
+    ctx.fillRect(FOOT.x1, FOOT.y0 - 18 + dy, 14, FOOT.y1 - FOOT.y0 + 18);
+    ctx.strokeStyle = C.woodDark; ctx.lineWidth = 8;
+    line(PIT.x0, FOOT.y0 - 30 + dy, FOOT.x0 - 14, FOOT.y0 + 20 + dy);
+    line(PIT.x1, FOOT.y0 - 30 + dy, FOOT.x1 + 14, FOOT.y0 + 20 + dy);
+    ctx.restore();
+  }
+  const c = colFormP(t);
+  if (c > 0 && a > 0) {
+    ctx.save(); ctx.globalAlpha = a;
+    const dy = (1 - c) * -500 - stripP(t) * 200;
+    ctx.fillStyle = C.wood;
+    ctx.fillRect(COL.x0 - 16, COL.top - 20 + dy, 16, FOOT.y0 - COL.top + 20);
+    ctx.fillRect(COL.x1, COL.top - 20 + dy, 16, FOOT.y0 - COL.top + 20);
+    for (let y = COL.top + 30; y < FOOT.y0 - 20; y += 90) {
+      const s = easeBack(prog(t, 54.6 + (y - COL.top) / 900, 0.3));
+      if (s <= 0) continue;
+      ctx.fillStyle = C.woodDark; ctx.fillRect(COL.x0 - 30, y + dy, (COL.x1 - COL.x0 + 60) * s, 14);
+    }
+    ctx.strokeStyle = C.woodDark; ctx.lineWidth = 9;
+    line(PIT.x0, 960 + dy, COL.x0 - 16, 1120 + dy); line(PIT.x1, 960 + dy, COL.x1 + 16, 1120 + dy);
+    ctx.restore();
+  }
+}
+
+function drawConcrete(t) {
+  const fp = footPour(t);
+  if (fp > 0) {
+    const top = lerp(FOOT.y1, FOOT.y0, fp);
+    ctx.fillStyle = 'rgba(185,190,195,0.88)';
+    ctx.fillRect(FOOT.x0, top, FOOT.x1 - FOOT.x0, FOOT.y1 - top);
+    ctx.fillStyle = 'rgba(120,125,130,0.35)';
+    for (let x = FOOT.x0 + 10; x < FOOT.x1; x += 23) for (let y = FOOT.y1 - 10; y > top + 4; y -= 19) ctx.fillRect(x + (y % 9), y, 4, 4);
+  }
+  const cp = colPour(t);
+  if (cp > 0) {
+    const top = lerp(FOOT.y0, COL.top, cp);
+    ctx.fillStyle = 'rgba(185,190,195,0.88)';
+    ctx.fillRect(COL.x0, top, COL.x1 - COL.x0, FOOT.y0 - top);
+    ctx.fillStyle = 'rgba(120,125,130,0.35)';
+    for (let x = COL.x0 + 8; x < COL.x1; x += 21) for (let y = FOOT.y0 - 10; y > top + 4; y -= 19) ctx.fillRect(x + (y % 7), y, 4, 4);
+  }
+  // wet curing tint
+  const wet = win(t, 62.6, 68.0, 0.5);
+  if (wet > 0 && cp > 0) {
+    ctx.fillStyle = `rgba(70,110,150,${0.28 * wet})`;
+    ctx.fillRect(FOOT.x0, FOOT.y0, FOOT.x1 - FOOT.x0, FOOT.y1 - FOOT.y0);
+    ctx.fillRect(COL.x0, COL.top, COL.x1 - COL.x0, FOOT.y0 - COL.top);
+  }
+}
+
+function drawPourEquipment(t) {
+  // chute for the footing pour
+  const a = win(t, 45.0, 49.6, 0.3);
+  if (a > 0) {
+    const top = lerp(FOOT.y1, FOOT.y0, footPour(t));
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.strokeStyle = '#7D858C'; ctx.lineWidth = 26; ctx.lineCap = 'round';
+    line(1000, 760, 700, 1150);
+    ctx.strokeStyle = '#9BA1A6'; ctx.lineWidth = 14;
+    ctx.beginPath(); ctx.moveTo(700, 1150); ctx.quadraticCurveTo(680, 1200, 670, top); ctx.stroke();
+    ctx.restore();
+  }
+  const b = win(t, 55.6, 59.6, 0.3);
+  if (b > 0) {
+    const top = lerp(FOOT.y0, COL.top, colPour(t));
+    ctx.save(); ctx.globalAlpha = b;
+    // crane bucket
+    ctx.strokeStyle = '#555'; ctx.lineWidth = 3; line(540, 500, 540, 610);
+    ctx.fillStyle = '#E3A23B'; ctx.beginPath(); ctx.moveTo(500, 610); ctx.lineTo(580, 610); ctx.lineTo(560, 690); ctx.lineTo(520, 690); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#9BA1A6'; ctx.lineWidth = 16; line(540, 690, 540, top);
+    ctx.restore();
+  }
+  // poker vibrators
+  [[49.4, 51.9, 600, FOOT.y0 + 60], [59.7, 61.7, 540, COL.top + 260]].forEach(([s, e, x, y]) => {
+    const v = win(t, s, e, 0.3); if (v <= 0) return;
+    const jx = Math.sin(t * 90) * 2.5;
+    ctx.save(); ctx.globalAlpha = v;
+    ctx.strokeStyle = '#2E3A44'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x + 140, GY - 40); ctx.quadraticCurveTo(x + 20, GY, x + jx, y - 60); ctx.stroke();
+    ctx.fillStyle = '#4A5560'; roundRect(x - 8 + jx, y - 60, 16, 64, 6); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2;
+    for (let k = 1; k <= 3; k++) { const r = 12 + k * 10 + (t * 60 % 10); ctx.beginPath(); ctx.arc(x, y - 20, r, -0.8, 0.8); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y - 20, r, Math.PI - 0.8, Math.PI + 0.8); ctx.stroke(); }
+    ctx.restore();
+  });
+}
+
+function drawCuring(t) {
+  const a = win(t, 62.5, 64.6, 0.3);
+  if (a > 0) {
+    ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#7CC4F0';
+    for (let k = 0; k < 40; k++) {
+      const u = (t * 1.4 + k * 0.173) % 1;
+      const x = 380 + (k * 37) % 320;
+      ctx.beginPath(); ctx.ellipse(x, lerp(760, k % 2 ? FOOT.y0 : COL.top, u), 3, 6, 0, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+  }
+  // calendar
+  const c = prog(t, 64.2, 0.3) * (1 - prog(t, 68.0, 0.4));
+  if (c > 0) {
+    const day = clamp(Math.floor((t - 64.5) / 0.4) + 1, 1, 7);
+    ctx.save(); ctx.globalAlpha = c; ctx.translate(880, 620);
+    ctx.shadowColor = 'rgba(0,0,0,0.25)'; ctx.shadowBlur = 10;
+    ctx.fillStyle = '#fff'; roundRect(-75, -70, 150, 150, 16); ctx.fill(); ctx.shadowColor = 'transparent';
+    ctx.fillStyle = '#D9534F'; roundRect(-75, -70, 150, 42, 16); ctx.fill(); ctx.fillRect(-75, -40, 150, 12);
+    ctx.fillStyle = '#fff'; ctx.font = `800 24px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('DAY', 0, -40);
+    ctx.fillStyle = C.ink; ctx.font = `800 72px ${FONT}`; ctx.fillText(String(day), 0, 50);
+    ctx.restore();
+    ctx.save(); ctx.globalAlpha = c; ctx.fillStyle = '#fff'; ctx.font = `700 26px ${FONT}`; ctx.textAlign = 'center';
+    ctx.fillText('Keep it wet', 880, 740);
+    ctx.restore();
+  }
+}
+
+function drawBackfill(t) {
+  const p = backP(t); if (p <= 0) return;
+  const top = lerp(LEAN[1], BACKFILL_TOP, p);
+  ctx.fillStyle = C.backfill; ctx.fillRect(PIT.x0, top, PIT.x1 - PIT.x0, LEAN[1] - top);
+  ctx.strokeStyle = 'rgba(60,40,20,0.45)'; ctx.lineWidth = 2; ctx.setLineDash([12, 8]);
+  for (let y = LEAN[1] - 90; y > top; y -= 90) line(PIT.x0, y, PIT.x1, y);
+  ctx.setLineDash([]);
+  if (p < 1) {
+    ctx.fillStyle = C.backfill; ctx.globalAlpha = 0.9;
+    for (let k = 0; k < 24; k++) { const u = (t * 1.5 + k * 0.21) % 1; ctx.fillRect(290 + (k * 61) % 500, lerp(GY - 40, top, u), 6, 6); }
+    ctx.globalAlpha = 1;
+  }
+  drawTamper(t, 380 + 340 * ((t * 0.4) % 1), top, win(t, 68.7, 71.5, 0.25));
+}
+
+function drawSloof(t) {
+  const p = sloofP(t); if (p <= 0) return;
+  const half = 540 * p;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(540 - half, 0, half * 2, H); ctx.clip();
+  ctx.fillStyle = 'rgba(185,190,195,0.9)'; ctx.fillRect(0, GY + 2, W, COL.top - GY - 2);
+  ctx.strokeStyle = C.steel; ctx.lineWidth = 6;
+  line(0, GY + 22, W, GY + 22); line(0, COL.top - 20, W, COL.top - 20);
+  ctx.strokeStyle = '#59616A'; ctx.lineWidth = 4;
+  for (let x = 20; x < W; x += 60) line(x, GY + 16, x, COL.top - 14);
+  ctx.restore();
+}
+
+function drawHouseGhost(t) {
+  const a = prog(t, 75.0, 1.2);
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a * 0.85; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 4; ctx.setLineDash([14, 10]);
+  const xs = [140, 540, 940];
+  xs.forEach(x => line(x, GY, x, 560));
+  line(80, 715, 1000, 715); line(80, 565, 1000, 565);
+  ctx.beginPath(); ctx.moveTo(60, 565); ctx.lineTo(540, 500); ctx.lineTo(1020, 565); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#fff'; ctx.font = `700 24px ${FONT}`;
+  ctx.fillText('2nd floor', 160, 650); ctx.fillText('1st floor', 160, 800);
+  ctx.restore();
+  // load path arrows
+  const l = prog(t, 76.6, 2.0);
+  if (l > 0) {
+    ctx.save(); ctx.globalAlpha = Math.min(1, l * 3);
+    ctx.fillStyle = C.accent; ctx.strokeStyle = C.accent; ctx.lineWidth = 8; ctx.lineCap = 'round';
+    const y = lerp(560, FOOT.y0 - 20, easeInOut(l));
+    line(540, 560, 540, y); arrowHead(540, y + 14, Math.PI / 2, 26);
+    if (l > 0.9) {
+      const s = prog(t, 78.4, 1.2);
+      ctx.globalAlpha = 1 - prog(t, 80.2, 0.8);
+      ctx.strokeStyle = 'rgba(224,122,46,0.8)'; ctx.lineWidth = 5;
+      for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.ellipse(540, FOOT.y1, 240 + k * 60 * s, (60 + k * 45) * s, 0, 0, Math.PI); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+}
+
+function drawGrass(t) {
+  ctx.fillStyle = C.grass;
+  ctx.fillRect(0, GY - 6, PIT.x0, 14); ctx.fillRect(PIT.x1, GY - 6, W - PIT.x1, 14);
+  const p = backP(t);
+  if (p >= 1 && sloofP(t) <= 0) { ctx.fillStyle = C.soilTop; ctx.fillRect(PIT.x0, GY - 2, PIT.x1 - PIT.x0, 6); }
+  ctx.fillStyle = C.grassDark; ctx.fillRect(0, GY + 8, PIT.x0, 4); ctx.fillRect(PIT.x1, GY + 8, W - PIT.x1, 4);
+  if (digP(t) <= 0) { ctx.fillStyle = C.grass; ctx.fillRect(PIT.x0, GY - 6, PIT.x1 - PIT.x0, 14); }
+}
+
+// ---------- labels ----------
+function tag(text, bx, by, ax, ay, a) {
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.font = `700 26px ${FONT}`;
+  const w = ctx.measureText(text).width + 28, h = 44;
+  const sx = ax < bx ? bx : ax > bx + w ? bx + w : clamp(ax, bx, bx + w);
+  const sy = ay < by ? by : ay > by + h ? by + h : by + h / 2;
+  ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3; line(sx, sy, ax, ay);
+  ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(ax, ay, 7, 0, 7); ctx.fill();
+  ctx.fillStyle = C.accent; ctx.beginPath(); ctx.arc(ax, ay, 4, 0, 7); ctx.fill();
+  ctx.shadowColor = 'rgba(0,0,0,0.25)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+  ctx.fillStyle = '#FFFFFF'; roundRect(bx, by, w, h, 12); ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = C.ink; ctx.textBaseline = 'middle'; ctx.fillText(text, bx + 14, by + h / 2 + 1);
+  ctx.restore();
+}
+function drawTags(t) {
+  for (const g of TAGS) {
+    const a = prog(t, g.t, 0.35) * (1 - prog(t, stepEnd(g.step) - 0.4, 0.4));
+    if (a > 0) tag(g.text, g.bx, g.by - (1 - easeOut(prog(t, g.t, 0.35))) * 12, g.ax, g.ay, a);
+  }
+}
+function dimLabel(text, x, y) {
+  ctx.font = `800 26px ${FONT}`;
+  const w = ctx.measureText(text).width + 20;
+  ctx.fillStyle = C.accent; roundRect(x - w / 2, y - 18, w, 36, 10); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + 1);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+}
+function dimH(x0, x1, y, text, a) {
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = '#fff'; ctx.fillStyle = '#fff'; ctx.lineWidth = 3;
+  line(x0, y, x1, y); line(x0, y - 12, x0, y + 12); line(x1, y - 12, x1, y + 12);
+  arrowHead(x0, y, Math.PI, 14); arrowHead(x1, y, 0, 14);
+  dimLabel(text, (x0 + x1) / 2, y);
+  ctx.restore();
+}
+function dimV(x, y0, y1, text, a) {
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = '#fff'; ctx.fillStyle = '#fff'; ctx.lineWidth = 3;
+  line(x, y0, x, y1); line(x - 12, y0, x + 12, y0); line(x - 12, y1, x + 12, y1);
+  arrowHead(x, y0, -Math.PI / 2, 14); arrowHead(x, y1, Math.PI / 2, 14);
+  dimLabel(text, x, (y0 + y1) / 2);
+  ctx.restore();
+}
+function drawDims(t) {
+  const st = (i, s) => prog(t, s, 0.4) * (1 - prog(t, stepEnd(i) - 0.4, 0.4));
+  dimH(PIT.x0, PIT.x1, 910, '120 cm', st(0, 11.0));
+  dimV(900, GY, LEAN[1], '150 cm', st(0, 12.0));
+  dimH(FOOT.x0, FOOT.x1, FOOT.y0 - 40, '100 cm', st(4, 50.2));
+  dimV(220, FOOT.y0, FOOT.y1, '25 cm', st(4, 50.6));
+}
+
+// ---------- UI panels ----------
+function panelBox(y, h) {
+  ctx.shadowColor = 'rgba(30,42,56,0.18)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 8;
+  ctx.fillStyle = 'rgba(255,255,255,0.93)'; roundRect(60, y, 960, h, 30); ctx.fill();
+  ctx.shadowColor = 'transparent';
+}
+function drawIntro(t) {
+  const a = prog(t, 0.3, 0.6) * (1 - prog(t, 4.5, 0.5));
+  if (a <= 0) return;
+  const dy = (1 - easeOut(prog(t, 0.3, 0.9))) * 30;
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(0, dy);
+  panelBox(80, 420);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = C.accent; ctx.font = `700 30px ${FONT}`; ctx.fillText('STEP-BY-STEP GUIDE', W / 2, 170);
+  ctx.fillStyle = C.ink; ctx.font = `800 96px ${FONT}`; ctx.fillText('Pad Footing', W / 2, 280);
+  ctx.font = `800 56px ${FONT}`; ctx.fillText('for a 2-Storey House', W / 2, 360);
+  ctx.fillStyle = C.sub; ctx.font = `500 36px ${FONT}`; ctx.fillText('Rebar, formwork and concrete, done right', W / 2, 445);
+  ctx.restore();
+}
+function drawStepPanel(t) {
+  STEPS.forEach((st, i) => {
+    const s = S[i], e = stepEnd(i);
+    const a = prog(t, s, 0.45) * (1 - prog(t, e - 0.35, 0.35));
+    if (a <= 0) return;
+    const dy = (1 - easeOut(prog(t, s, 0.6))) * -30;
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(0, dy);
+    panelBox(80, 420);
+    ctx.fillStyle = C.accent; ctx.beginPath(); ctx.arc(150, 170, 50, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = `800 54px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(i + 1), 150, 173);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = C.accent; ctx.font = `700 26px ${FONT}`; ctx.fillText(`STEP ${i + 1} OF ${STEPS.length}`, 225, 155);
+    ctx.fillStyle = C.ink; ctx.font = `800 58px ${FONT}`; ctx.fillText(st.title, 225, 212);
+    ctx.fillStyle = C.sub; ctx.font = `500 36px ${FONT}`;
+    wrap(st.text, 860).forEach((ln, k) => ctx.fillText(ln, 110, 300 + k * 50));
+    ctx.restore();
+  });
+}
+function drawProgress(t) {
+  const a = prog(t, 4.6, 0.5) * (1 - prog(t, OUTRO, 0.5));
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(25,18,10,0.45)'; ctx.fillRect(0, 1745, W, H - 1745);
+  const n = STEPS.length, gap = 10, segW = (960 - gap * (n - 1)) / n;
+  for (let i = 0; i < n; i++) {
+    const x = 60 + i * (segW + gap);
+    ctx.fillStyle = 'rgba(255,255,255,0.3)'; roundRect(x, 1800, segW, 12, 6); ctx.fill();
+    const p = prog(t, S[i], stepEnd(i) - S[i]);
+    if (p > 0) { ctx.fillStyle = '#FFFFFF'; roundRect(x, 1800, Math.max(12, segW * p), 12, 6); ctx.fill(); }
+    const active = t >= S[i] && t < stepEnd(i);
+    ctx.fillStyle = active ? '#FFFFFF' : 'rgba(255,255,255,0.7)';
+    ctx.font = `${active ? 800 : 600} 24px ${FONT}`; ctx.fillText(STEPS[i].short, x, 1852);
+  }
+  ctx.restore();
+}
+function drawOutro(t) {
+  const a = prog(t, OUTRO, 0.6);
+  if (a <= 0) return;
+  const dy = (1 - easeOut(a)) * -30;
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(0, dy);
+  panelBox(80, 520);
+  ctx.fillStyle = C.ink; ctx.font = `800 60px ${FONT}`; ctx.fillText('Quick checklist', 110, 172);
+  const items = ['Dig down to firm soil', 'Keep 5 cm concrete cover', 'Vibrate, then cure for 7 days', 'Backfill in compacted layers'];
+  items.forEach((txt, i) => {
+    const p = easeBack(prog(t, OUTRO + 1 + i * 0.6, 0.4)); if (p <= 0) return;
+    const y = 255 + i * 62;
+    ctx.save(); ctx.globalAlpha = a * clamp(p);
+    ctx.fillStyle = '#3BA55C'; ctx.beginPath(); ctx.arc(132, y - 12, 21 * p, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 4.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(122, y - 12); ctx.lineTo(129, y - 4); ctx.lineTo(143, y - 21); ctx.stroke();
+    ctx.fillStyle = C.ink; ctx.font = `600 36px ${FONT}`; ctx.fillText(txt, 172, y);
+    ctx.restore();
+  });
+  const f = prog(t, 85.0, 0.5);
+  ctx.globalAlpha = a * f;
+  ctx.fillStyle = '#FFF4E8'; roundRect(90, 480, 900, 96, 16); ctx.fill();
+  ctx.fillStyle = C.accent; ctx.font = `700 27px ${FONT}`;
+  ctx.fillText('Example sizes for a typical 2-storey house.', 112, 520);
+  ctx.fillText("Always follow your structural engineer's drawings.", 112, 556);
+  ctx.restore();
+}
+function fade(t) {
+  const a = Math.max(1 - prog(t, 0, 0.5), prog(t, DURATION - 0.8, 0.8));
+  if (a > 0) { ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.fillRect(0, 0, W, H); }
+}
+
+// ---------- frame ----------
+function draw(t) {
+  ctx.clearRect(0, 0, W, H);
+  drawSky(t);
+  drawSoil();
+  drawPit(t);
+  drawBase(t);
+  drawBackfill(t);
+  drawMesh(t);
+  drawCage(t);
+  drawForms(t);
+  drawConcrete(t);
+  drawSloof(t);
+  drawGrass(t);
+  drawPiles(t);
+  drawStakes(t);
+  drawDigging(t);
+  drawPourEquipment(t);
+  drawCuring(t);
+  drawHouseGhost(t);
+  drawDims(t);
+  drawTags(t);
+  drawIntro(t);
+  drawStepPanel(t);
+  drawProgress(t);
+  drawOutro(t);
+  fade(t);
+}
+
+window.DURATION = DURATION;
+window.SFX = SFX;
+window.draw = draw;
+window.ready = document.fonts.load(`800 40px Inter`).then(() => document.fonts.load(`500 40px Inter`)).then(() => document.fonts.load(`700 40px Inter`)).then(() => true);
+
+if (!navigator.webdriver) {
+  const start = performance.now();
+  (function loop() { draw(((performance.now() - start) / 1000) % DURATION); requestAnimationFrame(loop); })();
+} else draw(0);
+</script>
+</body>
+</html>
