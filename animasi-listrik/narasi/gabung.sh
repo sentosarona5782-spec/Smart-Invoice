@@ -9,6 +9,6 @@ for i in "${!START[@]}"; do
   F+="[$((i+1)):a]adelay=${ms}|${ms},aresample=44100[a$i];"; MIX+="[a$i]"
 done
 ffmpeg -y -loglevel error -i animasi-instalasi-listrik.mp4 "${IN[@]}" \
-  -filter_complex "${F}${MIX}amix=inputs=${#START[@]}:normalize=0,loudnorm=I=-16:TP=-1.5[aout]" \
+  -filter_complex "${F}${MIX}amix=inputs=${#START[@]}:normalize=0,loudnorm=I=-16:TP=-1.5,apad[aout]" \
   -map 0:v -map "[aout]" -c:v copy -c:a aac -b:a 160k -shortest animasi-instalasi-listrik-narasi.mp4
 echo "selesai: animasi-instalasi-listrik-narasi.mp4"
