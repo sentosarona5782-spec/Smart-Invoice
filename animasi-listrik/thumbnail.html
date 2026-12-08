@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Thumbnail Reels — Rumah 45 Butuh Berapa Lampu?</title>
+<style>html,body{margin:0;background:#0b1220}canvas{display:block;height:100vh;width:auto;margin:0 auto}</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Cover Reels 1080x1920. Isi penting berada di area tengah 1080x1440 (y 240–1680)
+// supaya tetap utuh saat dipotong 3:4 di grid profil Instagram.
+const ctx = document.getElementById('c').getContext('2d');
+const W = 1080, H = 1920, F = 'Inter, "DejaVu Sans", sans-serif';
+const C = { bg: '#0b1220', panel: '#121c2f', line: '#2a3a57', text: '#e8eef8', muted: '#93a3bd', amber: '#ffb020' };
+function txt(s, x, y, size, weight, color, align = 'center') {
+  ctx.font = `${weight} ${size}px ${F}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(s, x, y);
+}
+function rr(x, y, w, h, r, fill, stroke, lw = 3) {
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+}
+function draw() {
+  // background + grid
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)'; ctx.lineWidth = 1;
+  for (let x = 0; x <= W; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y <= H; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+  // wire with sparks across the bulb area
+  ctx.save(); ctx.strokeStyle = C.amber; ctx.lineWidth = 6; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(0, 1110); ctx.lineTo(190, 1110); ctx.lineTo(250, 1050); ctx.lineTo(830, 1050); ctx.lineTo(890, 1110); ctx.lineTo(W, 1110); ctx.stroke();
+  ctx.fillStyle = '#ffe08a'; ctx.shadowColor = '#ffe08a'; ctx.shadowBlur = 16;
+  [[60, 1110], [140, 1110], [300, 1050], [780, 1050], [950, 1110], [1030, 1110]].forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill(); });
+  ctx.restore();
+
+  // tag
+  rr(250, 262, 580, 64, 32, 'rgba(255,176,32,0.14)', C.amber, 2);
+  txt('PANDUAN TEKNISI • PUIL & SNI', W / 2, 305, 30, 700, C.amber);
+
+  // hook
+  txt('RUMAH TIPE 45', W / 2, 455, 104, 850, C.amber);
+  txt('BUTUH BERAPA', W / 2, 580, 104, 850, C.text);
+  txt('LAMPU?', W / 2, 740, 168, 900, C.text);
+
+  // glowing bulb
+  const bx = W / 2, by = 930, r = 120;
+  const g = ctx.createRadialGradient(bx, by, 0, bx, by, r * 3.4);
+  g.addColorStop(0, 'rgba(255,200,80,0.75)'); g.addColorStop(0.45, 'rgba(255,176,32,0.22)'); g.addColorStop(1, 'rgba(255,176,32,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, r * 3.4, 0, 7); ctx.fill();
+  ctx.save(); ctx.strokeStyle = 'rgba(255,210,110,0.9)'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i - 4.5) * 0.36; if (Math.abs(Math.sin(a)) > 0.9 && Math.sin(a) > 0) continue;
+    ctx.beginPath(); ctx.moveTo(bx + Math.cos(a) * (r + 30), by + Math.sin(a) * (r + 30)); ctx.lineTo(bx + Math.cos(a) * (r + 70), by + Math.sin(a) * (r + 70)); ctx.stroke();
+  }
+  ctx.restore();
+  ctx.fillStyle = '#ffd36a'; ctx.strokeStyle = '#fff1c4'; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.arc(bx, by, r, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#6b7a96'; rr(bx - 56, by + r * 0.82, 112, 34, 6, '#6b7a96'); rr(bx - 48, by + r * 0.82 + 40, 96, 26, 6, '#55637d');
+  ctx.strokeStyle = '#e39a10'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(bx - 30, by + 40); ctx.lineTo(bx - 15, by - 20); ctx.lineTo(bx, by + 20); ctx.lineTo(bx + 15, by - 20); ctx.lineTo(bx + 30, by + 40); ctx.stroke();
+
+  // answer pill
+  rr(110, 1185, 860, 150, 75, C.amber);
+  txt('20 TITIK • 279 W', W / 2, 1288, 84, 900, C.bg);
+
+  // formula card
+  rr(140, 1390, 800, 190, 26, C.panel, C.line, 3);
+  txt('METODE LUMEN', W / 2, 1445, 30, 700, C.muted);
+  txt('N =', 300, 1530, 60, 850, C.amber, 'right');
+  txt('E × A', 610, 1500, 48, 800, C.text);
+  ctx.fillStyle = C.text; ctx.fillRect(400, 1516, 420, 4);
+  txt('Φ × UF × MF', 610, 1566, 48, 800, C.text);
+
+  txt('Lengkap: kabel, MCB, arde & tabel per ruangan', W / 2, 1650, 32, 500, C.muted);
+}
+document.fonts.ready.then(draw); draw();
+</script>
+</body>
+</html>
