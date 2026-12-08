@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>How to Build a House</title>
+<style>
+  html,body{margin:0;background:#111;}
+  canvas{display:block;width:100vw;height:auto;}
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+const W = 1920, H = 1080, DURATION = 27;
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const FONT = 'Inter, "DejaVu Sans", sans-serif';
+
+// ---------- helpers ----------
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const prog = (t, s, d) => clamp((t - s) / d);
+const lerp = (a, b, p) => a + (b - a) * p;
+const easeOut = p => 1 - Math.pow(1 - p, 3);
+const easeInOut = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+const easeBack = p => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+
+const C = {
+  ink: '#1E2A38', sub: '#4A5A6C', accent: '#E07A2E',
+  soil: '#8B6B4A', soilDark: '#5E4630', grass: '#6DBE5A', grassDark: '#57A447',
+  concrete: '#A3ACB6', concreteDark: '#7D8792',
+  brick: '#C8553D', brick2: '#B9492F', mortar: '#E9D8C4',
+  roof: '#B23A2E', roofDark: '#8E2C22', wood: '#9A6A44', woodDark: '#6E4A2E',
+  paint: '#F6E7C8', trim: '#FFFFFF', glass: '#A8D8F2', interior: '#3B3F46'
+};
+
+// house geometry
+const GROUND = 820;
+const X0 = 970, X1 = 1640;              // wall extent
+const WALL_TOP = 525, BEAM_TOP = 505;
+const COLS = [970, 1290, 1610];         // column left x, width 30
+const COL_W = 30;
+const OPENINGS = [
+  { x: 1070, y: 600, w: 150, h: 105, kind: 'window' },
+  { x: 1370, y: 650, w: 90, h: 150, kind: 'door' },
+  { x: 1495, y: 600, w: 85, h: 105, kind: 'window' }
+];
+const ROOF = { l: 920, r: 1690, base: 512, apex: { x: 1305, y: 330 } };
+
+// timeline (seconds)
+const STEP_T = [3, 7, 11, 15, 19];
+const STEP_LEN = 4;
+const OUTRO = 23;
+
+const STEPS = [
+  { title: 'Foundation', text: 'Dig the trenches, pour concrete footings and cast the ground beam that carries the whole load.' },
+  { title: 'Structure', text: 'Raise reinforced concrete columns and tie them together with a ring beam on top.' },
+  { title: 'Walls', text: 'Lay bricks course by course, leaving openings for the door and windows.' },
+  { title: 'Roof', text: 'Install the roof trusses, then cover them with tiles to keep the weather out.' },
+  { title: 'Finishing', text: 'Plaster and paint the walls, fit the door and windows, then landscape the yard.' }
+];
+
+function wrap(text, maxW) {
+  const words = text.split(' '); const lines = []; let line = '';
+  for (const w of words) {
+    const test = line ? line + ' ' + w : w;
+    if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = w; } else line = test;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+// ---------- scenery ----------
+function drawSky(t) {
+  const g = ctx.createLinearGradient(0, 0, 0, GROUND);
+  g.addColorStop(0, '#BFE0FB'); g.addColorStop(1, '#F2F8FD');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND);
+  // sun
+  const sunGlow = 1 + 0.15 * prog(t, OUTRO, 1.5);
+  ctx.save();
+  ctx.globalAlpha = 0.25; ctx.fillStyle = '#FFE08A';
+  ctx.beginPath(); ctx.arc(1720, 150, 95 * sunGlow, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1; ctx.fillStyle = '#FFD35C';
+  ctx.beginPath(); ctx.arc(1720, 150, 60, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  // clouds
+  const clouds = [[200, 170, 1.0, 9], [760, 110, 0.75, 6], [1300, 210, 0.9, 12]];
+  for (const [cx, cy, s, sp] of clouds) {
+    const x = ((cx + t * sp) % (W + 300)) - 150;
+    ctx.save(); ctx.translate(x, cy); ctx.scale(s, s); ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.beginPath();
+    ctx.moveTo(38, 0); ctx.arc(0, 0, 38, 0, Math.PI * 2);
+    ctx.moveTo(93, -18); ctx.arc(45, -18, 48, 0, Math.PI * 2);
+    ctx.moveTo(131, 0); ctx.arc(95, 0, 36, 0, Math.PI * 2);
+    ctx.rect(0, 0, 95, 36);
+    ctx.fill('nonzero');
+    ctx.restore();
+  }
+  // distant hills
+  ctx.fillStyle = '#CFE6C4';
+  ctx.beginPath(); ctx.moveTo(0, GROUND);
+  for (let x = 0; x <= W; x += 20) ctx.lineTo(x, GROUND - 70 - 40 * Math.sin(x / 260) - 20 * Math.sin(x / 90));
+  ctx.lineTo(W, GROUND); ctx.fill();
+}
+
+function drawGround() {
+  ctx.fillStyle = C.soil; ctx.fillRect(0, GROUND, W, H - GROUND);
+  // soil speckles
+  ctx.fillStyle = 'rgba(0,0,0,0.08)';
+  for (let i = 0; i < 140; i++) {
+    const x = (i * 137.5) % W, y = GROUND + 40 + ((i * 71) % (H - GROUND - 50));
+    ctx.fillRect(x, y, 6, 3);
+  }
+  ctx.fillStyle = C.grass; ctx.fillRect(0, GROUND - 6, W, 18);
+  ctx.fillStyle = C.grassDark; ctx.fillRect(0, GROUND + 10, W, 4);
+}
+
+// ---------- building stages ----------
+function drawFoundation(t) {
+  const s = STEP_T[0];
+  const dig = easeOut(prog(t, s + 0.3, 1.0));
+  const pour = easeInOut(prog(t, s + 1.3, 1.2));
+  const beam = easeOut(prog(t, s + 2.5, 1.0));
+  if (dig <= 0) return;
+  const tx = X0 - 20, tw = X1 - X0 + 40, depth = 80;
+  // trench
+  ctx.fillStyle = C.soilDark;
+  ctx.fillRect(tx, GROUND, tw * Math.min(1, dig * 1.2), depth * dig);
+  // dug soil pile
+  if (dig > 0 && pour < 1) {
+    ctx.save(); ctx.globalAlpha = 1 - pour;
+    ctx.fillStyle = C.soilDark;
+    ctx.beginPath(); ctx.moveTo(1690, GROUND); ctx.quadraticCurveTo(1760, GROUND - 70 * dig, 1830, GROUND); ctx.fill();
+    ctx.restore();
+  }
+  // concrete footing
+  if (pour > 0) {
+    const h = depth * pour;
+    ctx.fillStyle = C.concrete; ctx.fillRect(tx, GROUND + depth - h, tw, h);
+    ctx.fillStyle = 'rgba(0,0,0,0.12)';
+    for (let x = tx + 20; x < tx + tw; x += 60) ctx.fillRect(x, GROUND + depth - h + 8, 2, Math.max(0, h - 16));
+  }
+  // ground beam (sloof)
+  if (beam > 0) {
+    ctx.fillStyle = C.concreteDark;
+    ctx.fillRect(X0 - 10, GROUND - 20, (X1 - X0 + 20) * beam, 22);
+  }
+}
+
+function drawColumns(t) {
+  const s = STEP_T[1];
+  COLS.forEach((x, i) => {
+    const p = easeOut(prog(t, s + 0.3 + i * 0.35, 1.1));
+    if (p <= 0) return;
+    const h = (GROUND - 20 - WALL_TOP) * p;
+    ctx.fillStyle = C.concreteDark;
+    ctx.fillRect(x, GROUND - 20 - h, COL_W, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillRect(x + 4, GROUND - 20 - h, 5, h);
+    // rebar sticking out while rising
+    if (p < 1) {
+      ctx.strokeStyle = '#5B4A3A'; ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x + 8, GROUND - 20 - h); ctx.lineTo(x + 8, GROUND - 20 - h - 26);
+      ctx.moveTo(x + 22, GROUND - 20 - h); ctx.lineTo(x + 22, GROUND - 20 - h - 26);
+      ctx.stroke();
+    }
+  });
+  const beam = easeOut(prog(t, s + 2.2, 1.1));
+  if (beam > 0) {
+    ctx.fillStyle = C.concreteDark;
+    ctx.fillRect(X0 - 10, BEAM_TOP, (X1 - X0 + 20) * beam, WALL_TOP - BEAM_TOP);
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillRect(X0 - 10, BEAM_TOP + 3, (X1 - X0 + 20) * beam, 4);
+  }
+}
+
+function openingsPath() {
+  ctx.beginPath();
+  ctx.rect(X0, WALL_TOP, X1 - X0, GROUND - 20 - WALL_TOP);
+  for (const o of OPENINGS) ctx.rect(o.x, o.y, o.w, o.h);
+}
+
+function drawWalls(t) {
+  const s = STEP_T[2];
+  const rows = 14, rowH = (GROUND - 20 - WALL_TOP) / rows, bw = 40;
+  const any = prog(t, s + 0.2, 0.01);
+  if (any <= 0) return;
+  // dark interior seen through openings
+  const interiorA = prog(t, s + 0.4, 1.0);
+  ctx.save(); ctx.globalAlpha = interiorA; ctx.fillStyle = C.interior;
+  for (const o of OPENINGS) ctx.fillRect(o.x, o.y, o.w, o.h);
+  ctx.restore();
+
+  ctx.save();
+  openingsPath(); ctx.clip('evenodd');
+  for (let r = 0; r < rows; r++) {
+    const p = prog(t, s + 0.3 + r * 0.17, 0.6);
+    if (p <= 0) continue;
+    const y = GROUND - 20 - (r + 1) * rowH;
+    const off = (r % 2) * (bw / 2);
+    const n = Math.ceil((X1 - X0) / bw) + 1;
+    for (let i = 0; i < n; i++) {
+      const bp = clamp(p * n * 1.0 - i * 0.85, 0, 1);
+      if (bp <= 0) continue;
+      const x = X0 - off + i * bw;
+      const drop = (1 - easeOut(bp)) * -30;
+      ctx.globalAlpha = bp;
+      ctx.fillStyle = C.mortar; ctx.fillRect(x, y + drop, bw, rowH);
+      ctx.fillStyle = (i + r) % 3 === 0 ? C.brick2 : C.brick;
+      ctx.fillRect(x + 1.5, y + drop + 1.5, bw - 3, rowH - 3);
+    }
+  }
+  ctx.restore();
+  // lintels above openings
+  const lint = easeOut(prog(t, s + 2.9, 0.6));
+  if (lint > 0) {
+    ctx.fillStyle = C.concreteDark;
+    for (const o of OPENINGS) ctx.fillRect(o.x - 10, o.y - 12, (o.w + 20) * lint, 12);
+  }
+}
+
+function drawRoof(t) {
+  const s = STEP_T[3];
+  const { l, r, base, apex } = ROOF;
+  // trusses
+  const segs = [
+    [l, base, apex.x, apex.y], [apex.x, apex.y, r, base], [l, base, r, base],
+    [apex.x, apex.y, apex.x, base],
+    [(l + apex.x) / 2, (base + apex.y) / 2, (l + apex.x) / 2, base],
+    [(r + apex.x) / 2, (base + apex.y) / 2, (r + apex.x) / 2, base],
+    [(l + apex.x) / 2, (base + apex.y) / 2, apex.x, base],
+    [(r + apex.x) / 2, (base + apex.y) / 2, apex.x, base]
+  ];
+  ctx.save();
+  ctx.strokeStyle = C.wood; ctx.lineWidth = 12; ctx.lineCap = 'round';
+  segs.forEach((sg, i) => {
+    const p = easeOut(prog(t, s + 0.2 + i * 0.16, 0.5));
+    if (p <= 0) return;
+    ctx.beginPath(); ctx.moveTo(sg[0], sg[1]); ctx.lineTo(lerp(sg[0], sg[2], p), lerp(sg[1], sg[3], p)); ctx.stroke();
+  });
+  ctx.restore();
+
+  // tiles, revealed from the eaves upward
+  const tiles = easeInOut(prog(t, s + 1.8, 1.7));
+  if (tiles > 0) {
+    const ov = 26; // overhang
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(l - ov, base + 14); ctx.lineTo(apex.x, apex.y - 18); ctx.lineTo(r + ov, base + 14); ctx.closePath();
+    ctx.clip();
+    const top = lerp(base + 20, apex.y - 20, tiles);
+    ctx.beginPath(); ctx.rect(0, top, W, H); ctx.clip();
+    const rowH = 24;
+    for (let y = base + 14, k = 0; y > apex.y - 30; y -= rowH, k++) {
+      ctx.fillStyle = k % 2 ? C.roof : '#BF4436';
+      ctx.fillRect(l - ov, y - rowH, r - l + 2 * ov, rowH);
+      ctx.fillStyle = C.roofDark;
+      ctx.fillRect(l - ov, y - 4, r - l + 2 * ov, 4);
+      for (let x = l - ov + (k % 2) * 22; x < r + ov; x += 44) ctx.fillRect(x, y - rowH, 3, rowH);
+    }
+    ctx.restore();
+    // fascia
+    const f = prog(t, s + 3.3, 0.5);
+    if (f > 0) {
+      ctx.save(); ctx.globalAlpha = f;
+      ctx.strokeStyle = C.trim; ctx.lineWidth = 9; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(l - ov, base + 14); ctx.lineTo(apex.x, apex.y - 18); ctx.lineTo(r + ov, base + 14); ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+
+function drawFinishing(t) {
+  const s = STEP_T[4];
+  const paint = easeInOut(prog(t, s + 0.2, 1.4));
+  if (paint > 0) {
+    ctx.save();
+    openingsPath(); ctx.clip('evenodd');
+    const w = (X1 - X0 + 20) * paint;
+    ctx.fillStyle = C.paint;
+    ctx.fillRect(X0 - 10, WALL_TOP - 20, w, GROUND - WALL_TOP);
+    // roller edge
+    if (paint < 1) {
+      ctx.fillStyle = 'rgba(0,0,0,0.08)';
+      ctx.fillRect(X0 - 10 + w - 8, WALL_TOP - 20, 8, GROUND - WALL_TOP);
+    }
+    ctx.restore();
+    // paint roller
+    if (paint < 1) {
+      const rx = X0 - 10 + (X1 - X0 + 20) * paint, ry = 660 + Math.sin(t * 9) * 90;
+      ctx.fillStyle = '#F0B340'; roundRect(rx - 14, ry - 40, 28, 80, 8); ctx.fill();
+      ctx.strokeStyle = '#555'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(rx + 14, ry); ctx.lineTo(rx + 40, ry); ctx.lineTo(rx + 40, ry + 90); ctx.stroke();
+    }
+    // skirting & beam trim
+    const trim = prog(t, s + 1.6, 0.4);
+    ctx.save(); ctx.globalAlpha = trim; ctx.fillStyle = C.trim;
+    ctx.fillRect(X0 - 10, BEAM_TOP, X1 - X0 + 20, 20);
+    ctx.fillStyle = '#CFC6B8'; ctx.fillRect(X0 - 10, GROUND - 22, X1 - X0 + 20, 22);
+    ctx.restore();
+  }
+  // windows & door
+  OPENINGS.forEach((o, i) => {
+    const p = easeBack(prog(t, s + 1.7 + i * 0.25, 0.6));
+    if (p <= 0) return;
+    ctx.save();
+    ctx.translate(o.x + o.w / 2, o.y + o.h / 2); ctx.scale(p, p); ctx.translate(-o.w / 2, -o.h / 2);
+    if (o.kind === 'door') {
+      ctx.fillStyle = C.wood; ctx.fillRect(0, 0, o.w, o.h);
+      ctx.strokeStyle = C.woodDark; ctx.lineWidth = 4;
+      ctx.strokeRect(10, 12, o.w - 20, o.h / 2 - 18); ctx.strokeRect(10, o.h / 2 + 6, o.w - 20, o.h / 2 - 18);
+      ctx.fillStyle = '#F0C04A'; ctx.beginPath(); ctx.arc(o.w - 16, o.h / 2, 5, 0, 7); ctx.fill();
+    } else {
+      ctx.fillStyle = C.glass; ctx.fillRect(0, 0, o.w, o.h);
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.beginPath(); ctx.moveTo(10, o.h - 10); ctx.lineTo(o.w * 0.45, 10); ctx.lineTo(o.w * 0.6, 10); ctx.lineTo(25, o.h - 10); ctx.fill();
+      ctx.strokeStyle = C.trim; ctx.lineWidth = 8; ctx.strokeRect(0, 0, o.w, o.h);
+      ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(o.w / 2, 0); ctx.lineTo(o.w / 2, o.h); ctx.moveTo(0, o.h / 2); ctx.lineTo(o.w, o.h / 2); ctx.stroke();
+      ctx.fillStyle = C.trim; ctx.fillRect(-8, o.h, o.w + 16, 8);
+    }
+    ctx.restore();
+  });
+  // walkway
+  const walk = prog(t, s + 2.5, 0.6);
+  if (walk > 0) {
+    ctx.save(); ctx.globalAlpha = walk; ctx.fillStyle = '#C9C2B6';
+    const d = OPENINGS[1];
+    ctx.beginPath(); ctx.moveTo(d.x, GROUND - 2); ctx.lineTo(d.x + d.w, GROUND - 2); ctx.lineTo(d.x + d.w + 40, H); ctx.lineTo(d.x - 40, H); ctx.fill();
+    ctx.restore();
+  }
+  // bushes & flowers
+  const bushes = [[1000, 0], [1080, 0.1], [1190, 0.2], [1560, 0.3], [1650, 0.4], [880, 0.5]];
+  bushes.forEach(([x, dl], i) => {
+    const p = easeBack(prog(t, s + 2.6 + dl, 0.5));
+    if (p <= 0) return;
+    const r = (i % 2 ? 34 : 42) * p;
+    ctx.fillStyle = C.grassDark; ctx.beginPath(); ctx.arc(x, GROUND - r * 0.5, r, 0, 7); ctx.fill();
+    ctx.fillStyle = C.grass; ctx.beginPath(); ctx.arc(x - r * 0.35, GROUND - r * 0.75, r * 0.6, 0, 7); ctx.fill();
+    ctx.fillStyle = ['#F06A8A', '#FFD35C', '#FFFFFF'][i % 3];
+    for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(x - r * 0.5 + k * r * 0.5, GROUND - r * (0.7 + 0.25 * (k % 2)), 5 * p, 0, 7); ctx.fill(); }
+  });
+}
+
+// ---------- UI ----------
+function drawIntro(t) {
+  const a = prog(t, 0.2, 0.6) * (1 - prog(t, 2.5, 0.5));
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(255,255,255,0.75)'; roundRect(W / 2 - 560, 330, 1120, 300, 28); ctx.fill();
+  const y = lerp(30, 0, easeOut(prog(t, 0.2, 0.8)));
+  ctx.textAlign = 'center'; ctx.fillStyle = C.accent; ctx.font = `700 30px ${FONT}`;
+  ctx.fillText('STEP-BY-STEP TUTORIAL', W / 2, 410 + y);
+  ctx.fillStyle = C.ink; ctx.font = `800 92px ${FONT}`;
+  ctx.fillText('How to Build a House', W / 2, 515 + y);
+  ctx.fillStyle = C.sub; ctx.font = `500 36px ${FONT}`;
+  ctx.fillText('From foundation to finishing in 5 stages', W / 2, 580 + y);
+  ctx.restore();
+}
+
+function drawStepPanel(t) {
+  STEPS.forEach((st, i) => {
+    const s = STEP_T[i];
+    const a = prog(t, s, 0.45) * (1 - prog(t, s + STEP_LEN - 0.35, 0.35));
+    if (a <= 0) return;
+    const slide = (1 - easeOut(prog(t, s, 0.6))) * -40;
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(slide, 0);
+    ctx.fillStyle = 'rgba(255,255,255,0.82)'; roundRect(100, 300, 700, 400, 26); ctx.fill();
+    // number badge
+    ctx.fillStyle = C.accent; ctx.beginPath(); ctx.arc(180, 380, 46, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = `800 48px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(i + 1), 180, 382);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = C.accent; ctx.font = `700 24px ${FONT}`; ctx.fillText(`STEP ${i + 1} OF 5`, 250, 368);
+    ctx.fillStyle = C.ink; ctx.font = `800 58px ${FONT}`; ctx.fillText(st.title, 250, 420);
+    ctx.fillStyle = C.sub; ctx.font = `500 33px ${FONT}`;
+    wrap(st.text, 600).forEach((ln, k) => ctx.fillText(ln, 150, 505 + k * 48));
+    ctx.restore();
+  });
+}
+
+function drawProgress(t) {
+  const a = prog(t, 2.8, 0.5) * (1 - prog(t, OUTRO, 0.5));
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a;
+  const x0 = 100, y = 990, segW = 128, gap = 15;
+  for (let i = 0; i < 5; i++) {
+    const x = x0 + i * (segW + gap);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; roundRect(x, y, segW, 12, 6); ctx.fill();
+    const p = prog(t, STEP_T[i], STEP_LEN);
+    if (p > 0) { ctx.fillStyle = '#FFFFFF'; roundRect(x, y, Math.max(12, segW * p), 12, 6); ctx.fill(); }
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = `600 22px ${FONT}`;
+    ctx.fillText(STEPS[i].title, x, y + 45);
+  }
+  ctx.restore();
+}
+
+function drawOutro(t) {
+  const a = prog(t, OUTRO, 0.6);
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a;
+  const slide = (1 - easeOut(a)) * -40;
+  ctx.translate(slide, 0);
+  ctx.fillStyle = 'rgba(255,255,255,0.86)'; roundRect(100, 250, 700, 520, 26); ctx.fill();
+  ctx.fillStyle = C.ink; ctx.font = `800 64px ${FONT}`; ctx.fillText('Your house', 150, 345);
+  ctx.fillText('is ready!', 150, 418);
+  STEPS.forEach((st, i) => {
+    const p = easeBack(prog(t, OUTRO + 0.5 + i * 0.25, 0.4));
+    const y = 490 + i * 56;
+    ctx.save(); ctx.globalAlpha = a * clamp(p);
+    ctx.fillStyle = '#3BA55C'; ctx.beginPath(); ctx.arc(170, y - 10, 18 * p, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(161, y - 10); ctx.lineTo(168, y - 3); ctx.lineTo(180, y - 18); ctx.stroke();
+    ctx.fillStyle = C.ink; ctx.font = `600 34px ${FONT}`; ctx.fillText(`${i + 1}. ${st.title}`, 205, y);
+    ctx.restore();
+  });
+  ctx.restore();
+  // sparkles around the house
+  for (let i = 0; i < 10; i++) {
+    const st = OUTRO + 0.3 + i * 0.18;
+    const p = prog(t, st, 0.9);
+    if (p <= 0 || p >= 1) continue;
+    const x = 960 + ((i * 173) % 720), y = 330 + ((i * 97) % 420);
+    const r = 16 * Math.sin(p * Math.PI);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(p * 2); ctx.fillStyle = '#FFE27A';
+    ctx.beginPath();
+    for (let k = 0; k < 8; k++) { const rr = k % 2 ? r * 0.3 : r; const an = k * Math.PI / 4; ctx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); }
+    ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+}
+
+function fade(t) {
+  const a = Math.max(1 - prog(t, 0, 0.4), prog(t, DURATION - 0.6, 0.6));
+  if (a > 0) { ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.fillRect(0, 0, W, H); }
+}
+
+function draw(t) {
+  ctx.clearRect(0, 0, W, H);
+  drawSky(t);
+  drawGround();
+  drawFoundation(t);
+  drawWalls(t);
+  drawColumns(t);
+  drawRoof(t);
+  drawFinishing(t);
+  drawIntro(t);
+  drawStepPanel(t);
+  drawProgress(t);
+  drawOutro(t);
+  fade(t);
+}
+
+window.DURATION = DURATION;
+window.draw = draw;
+window.ready = document.fonts.load(`800 40px Inter`).then(() => document.fonts.load(`500 40px Inter`)).then(() => true);
+
+// live preview when opened in a browser
+if (!navigator.webdriver) {
+  const start = performance.now();
+  (function loop() { draw(((performance.now() - start) / 1000) % DURATION); requestAnimationFrame(loop); })();
+} else draw(0);
+</script>
+</body>
+</html>
