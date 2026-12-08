@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>How a Septic Tank Works</title>
+<style>
+  html,body{margin:0;background:#111;}
+  canvas{display:block;height:100vh;width:auto;margin:0 auto;}
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Vertical (9:16) explainer: how a conventional two-chamber septic tank + soakaway works.
+// draw(t) is deterministic, so render.js can capture it frame by frame.
+// window.SFX lists the sound events (built from the same timeline) for audio.py.
+const W = 1080, H = 1920, DURATION = 82;
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const FONT = 'Inter, "DejaVu Sans", sans-serif';
+
+// ---------- helpers ----------
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const prog = (t, s, d) => clamp((t - s) / d);
+const lerp = (a, b, p) => a + (b - a) * p;
+const easeOut = p => 1 - Math.pow(1 - p, 3);
+const easeInOut = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+const easeBack = p => { const c1 = 1.70158, c3 = c1 + 1; return p <= 0 ? 0 : 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+const win = (t, a, b, r = 0.4) => clamp(Math.min((t - a) / r, (b - t) / r));
+function rng(seed) {
+  return function () {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let x = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x;
+    return ((x ^ x >>> 14) >>> 0) / 4294967296;
+  };
+}
+function hex(c) { const n = parseInt(c.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+function mix(a, b, p) { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(lerp(v, B[i], p))).join(',')})`; }
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function wrap(text, maxW) {
+  const words = text.split(' '); const lines = []; let line = '';
+  for (const w of words) {
+    const test = line ? line + ' ' + w : w;
+    if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = w; } else line = test;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+function polyLen(poly) { let L = 0; for (let i = 1; i < poly.length; i++) L += Math.hypot(poly[i][0] - poly[i - 1][0], poly[i][1] - poly[i - 1][1]); return L; }
+function polyPartial(poly, f) {
+  const target = polyLen(poly) * clamp(f); const out = [poly[0]]; let acc = 0;
+  for (let i = 1; i < poly.length; i++) {
+    const [x0, y0] = poly[i - 1], [x1, y1] = poly[i]; const d = Math.hypot(x1 - x0, y1 - y0);
+    if (acc + d >= target) { const p = d ? (target - acc) / d : 0; out.push([lerp(x0, x1, p), lerp(y0, y1, p)]); return out; }
+    out.push(poly[i]); acc += d;
+  }
+  return out;
+}
+const pointAt = (poly, f) => { const p = polyPartial(poly, f); return p[p.length - 1]; };
+function path(poly) { ctx.beginPath(); ctx.moveTo(poly[0][0], poly[0][1]); for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i][0], poly[i][1]); }
+function arrow(x0, y0, x1, y1, color, w) {
+  const a = Math.atan2(y1 - y0, x1 - x0);
+  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1 - Math.cos(a) * w * 1.5, y1 - Math.sin(a) * w * 1.5); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x1, y1);
+  ctx.lineTo(x1 - Math.cos(a - 0.5) * w * 3, y1 - Math.sin(a - 0.5) * w * 3);
+  ctx.lineTo(x1 - Math.cos(a + 0.5) * w * 3, y1 - Math.sin(a + 0.5) * w * 3); ctx.fill();
+}
+
+const C = {
+  ink: '#1E2A38', sub: '#4A5A6C', accent: '#1F8FBF', accent2: '#E07A2E',
+  soilTop: '#7B5A3A', soil: '#94714B', grass: '#6DBE5A', grassDark: '#57A447',
+  concrete: '#A7AEB5', concreteDark: '#858D95', air: '#2F3338',
+  pipeOuter: '#7F8A93', pipeInner: '#E4E8EB', water: '#5FB3E6',
+  sludge: '#4E3820', scum: '#D9C25E', solid: '#5E4428', fat: '#F1D873'
+};
+
+// ---------- timeline ----------
+const S = [5, 16, 28, 40, 51, 63];
+const OUTRO = 74;
+const stepEnd = i => i < 5 ? S[i + 1] : OUTRO;
+const STEPS = [
+  { short: 'Inflow', title: 'Wastewater flows in', text: 'Every flush sends wastewater from the toilet, shower and kitchen down the inlet pipe into the first chamber.' },
+  { short: 'Layers', title: 'Layers separate', text: 'Heavy solids sink to the bottom as sludge. Fats and oils float to the top as scum. The liquid in between moves on.' },
+  { short: 'Digest', title: 'Bacteria digest', text: 'Anaerobic bacteria, which live without oxygen, break the sludge down. The gas they release escapes through the vent pipe.' },
+  { short: 'Settle', title: 'Second chamber', text: 'Liquid passes through a gap in the partition wall. Finer particles settle here, so cleaner effluent leaves the tank.' },
+  { short: 'Soak', title: 'Into the soakaway', text: 'Effluent seeps through gravel into the soil, which filters out the remaining germs. Keep it at least 10 m from any well.' },
+  { short: 'Pump', title: 'Pump it out', text: 'Sludge builds up over time. Have a vacuum truck empty the tank every 2 to 5 years, leaving a little to keep bacteria alive.' }
+];
+const FLUSHES = [6.4, 16.9];
+
+// ---------- geometry ----------
+const GROUND = 860;
+const TK = { x0: 230, x1: 820, y0: 1000, y1: 1400 };          // outer
+const IN = { y0: 1020, y1: 1380 };                            // inner top/bottom
+const CH1 = [250, 600], CH2 = [620, 800];
+const HOLE = [1150, 1200];
+const LIQ = 1080;
+const PIT = { x0: 880, x1: 1060, y0: 1080, y1: 1640 };
+const MH = [[400, 460], [690, 750]];
+const VENT = [540, 556];
+const INLET = [[150, 852], [150, 950], [240, 1040], [290, 1040], [290, 1150]];
+const OUTLET = [[770, 1180], [770, 1065], [835, 1065], [900, 1105], [914, 1105]];
+
+// ---------- layer state ----------
+const sepP = t => easeInOut(prog(t, 17, 9));
+const pumpP = t => easeInOut(prog(t, 67, 5.5));
+const sludgeH = t => lerp(10 + 70 * sepP(t) - 14 * prog(t, 29, 10), 16, pumpP(t));
+const scumH = t => lerp(6 + 22 * sepP(t), 5, pumpP(t));
+const sludge2H = t => lerp(5 + 17 * easeInOut(prog(t, 41, 9)), 5, pumpP(t));
+const pitWaterY = t => lerp(PIT.y1, 1470, easeInOut(prog(t, 51.5, 5)));
+const inletFlow = t => Math.max(win(t, 6.7, 12.8), win(t, 17.2, 24.2));
+const outletFlow = t => win(t, 43.5, 63.5, 0.8);
+
+// ---------- deterministic actors ----------
+const R = rng(7);
+const SFX = [];
+const sfx = (type, t, o = {}) => SFX.push(Object.assign({ type, t }, o));
+
+const PARTS = [];
+function addFlush(t0, n, dt) {
+  for (let k = 0; k < n; k++) {
+    const solid = R() < 0.62;
+    PARTS.push({ t: t0 + k * dt, solid, r: 5 + R() * 6, tx: 305 + R() * 275, j: R() * 20, w: R() * 6.28 });
+  }
+}
+addFlush(7.0, 10, 0.32);
+addFlush(17.4, 26, 0.2);
+PARTS.forEach((p, i) => {
+  if (i % 2) return;
+  if (p.solid) sfx('plop', p.t + 1.5 + 2.1, { vol: 0.5, pitch: 0.8 + R() * 0.5 });
+  else sfx('bloop', p.t + 1.5 + 1.7, { vol: 0.35, pitch: 0.8 + R() * 0.5 });
+});
+
+const BUB = [];
+for (let i = 0; i < 70; i++) BUB.push({ t: 28.6 + i * 0.16 + R() * 0.1, x: 275 + R() * 310, r: 4 + R() * 6, v: 110 + R() * 70, loud: 1 });
+for (let i = 0; i < 25; i++) BUB.push({ t: 40 + i * 1.35 + R() * 0.5, x: 275 + R() * 310, r: 3 + R() * 4, v: 90 + R() * 50, loud: 0.3 });
+BUB.forEach(b => {
+  b.y0 = IN.y1 - sludgeH(b.t);
+  b.dur = (b.y0 - LIQ - b.r) / b.v;
+  if (b.loud === 1 ? R() < 0.55 : R() < 0.5) sfx('bubble', b.t + b.dur, { vol: 0.45 * b.loud, pitch: 0.7 + R() * 0.8 });
+});
+
+const PUFFS = [];
+for (let k = 0; k < 14; k++) PUFFS.push(30.4 + k * 0.7);
+PUFFS.forEach((p, k) => { if (k % 2 === 0) sfx('hiss', p, { vol: 0.25 }); });
+
+const BACT = [];
+for (let i = 0; i < 9; i++) BACT.push({ t: 29.2 + i * 0.13, bx: 290 + i * 35, ph: R() * 6.28 });
+
+const SETTLE2 = [];
+for (let i = 0; i < 14; i++) SETTLE2.push({ t: 41.5 + i * 0.45, x: 635 + R() * 150, y: 1120 + R() * 90 });
+
+const DROPS = [];
+for (let tt = 51.6; tt < 63; tt += 0.4) DROPS.push(tt + R() * 0.1);
+DROPS.forEach(d => {
+  const g = 1600; const fall = Math.sqrt(2 * Math.max(10, pitWaterY(d + 0.3) - 1115) / g);
+  sfx('drip', d + fall, { vol: 0.35, pitch: 0.8 + R() * 0.6 });
+});
+
+const SEEP = [];
+for (let i = 0; i < 46; i++) {
+  const side = R() < 0.5;
+  SEEP.push({ t: 53 + i * 0.45, side, s: R(), dx: side ? -(80 + R() * 70) : (R() - 0.5) * 50, dy: side ? 30 + R() * 50 : 80 + R() * 60 });
+}
+
+// scene tags (labels with leader lines)
+const TAGS = [
+  { step: 0, t: 8.0, text: 'Inlet pipe', bx: 20, by: 1110, ax: 195, ay: 995 },
+  { step: 0, t: 9.0, text: 'Chamber 1', bx: 330, by: 1440, ax: 425, ay: 1385 },
+  { step: 0, t: 9.6, text: 'Chamber 2', bx: 640, by: 1440, ax: 710, ay: 1385 },
+  { step: 1, t: 19.5, text: 'Scum', bx: 20, by: 1068, ax: 300, ay: LIQ + 8 },
+  { step: 1, t: 20.5, text: 'Liquid', bx: 20, by: 1190, ax: 300, ay: 1220 },
+  { step: 1, t: 21.5, text: 'Sludge', bx: 20, by: 1320, ax: 300, ay: 1352 },
+  { step: 2, t: 30.0, text: 'Bacteria', bx: 250, by: 1440, ax: 380, ay: 1352 },
+  { step: 2, t: 31.5, text: 'Biogas out', bx: 610, by: 600, ax: 568, ay: 690 },
+  { step: 3, t: 42.0, text: 'Partition wall', bx: 440, by: 1440, ax: 610, ay: 1390 },
+  { step: 3, t: 44.5, text: 'Outlet pipe', bx: 765, by: 900, ax: 850, ay: 1078 },
+  { step: 4, t: 52.5, text: 'Soakaway pit', bx: 620, by: 1470, ax: 885, ay: 1300 },
+  { step: 4, t: 55.0, text: 'Soil filters germs', bx: 560, by: 1640, ax: 880, ay: 1620 },
+  { step: 5, t: 65.8, text: 'Vacuum truck', bx: 640, by: 620, ax: 760, ay: 730 },
+  { step: 5, t: 66.4, text: 'Manhole', bx: 230, by: 905, ax: 400, ay: 925 }
+];
+
+// remaining sound timeline
+sfx('whoosh', 0.7, { vol: 0.5, dur: 1.6 });
+sfx('pop', 0.5, { vol: 0.5 });
+S.forEach(s => { sfx('whoosh', s - 0.1, { vol: 0.4, dur: 0.8 }); sfx('pop', s + 0.15, { vol: 0.5 }); });
+TAGS.forEach(g => sfx('pop', g.t, { vol: 0.28, pitch: 1.3 }));
+FLUSHES.forEach(f => sfx('flush', f, { vol: 0.9 }));
+sfx('flow', 6.8, { dur: 6.0, vol: 0.45 });
+sfx('flow', 17.3, { dur: 6.9, vol: 0.5 });
+sfx('flow', 40.8, { dur: 10.2, vol: 0.3, bright: 1 });
+sfx('flow', 43.5, { dur: 20, vol: 0.22 });
+sfx('truck', 63.2, { dur: 12.5, vol: 0.16 });
+sfx('clank', 65.7, { vol: 0.6 });
+sfx('suction', 67, { dur: 5.6, vol: 0.3 });
+sfx('thunk', 72.7, { vol: 0.5 });
+sfx('clank', 73.6, { vol: 0.5, pitch: 0.9 });
+sfx('chime', 74.1, { vol: 0.5 });
+for (let i = 0; i < 4; i++) sfx('tick', 75 + i * 0.6, { vol: 0.45, pitch: i < 2 ? 1 : 0.75 });
+sfx('pop', 77.8, { vol: 0.4 });
+sfx('chime', 80.0, { vol: 0.35, pitch: 1.5 });
+
+// fixed soil texture
+const ROCKS = [];
+const R2 = rng(99);
+for (let i = 0; i < 170; i++) ROCKS.push([R2() * W, GROUND + 20 + R2() * (H - GROUND - 20), 3 + R2() * 9, R2() < 0.5]);
+const GRAVEL = [];
+for (let y = 1160; y < PIT.y1; y += 17) for (let x = 902 + ((y / 17) % 2) * 9; x < 1042; x += 19) GRAVEL.push([x + (R2() - 0.5) * 5, y + (R2() - 0.5) * 5, 6 + R2() * 4, R2() < 0.5]);
+
+// ---------- scenery ----------
+function drawSky(t) {
+  const g = ctx.createLinearGradient(0, 0, 0, GROUND);
+  g.addColorStop(0, '#BFE0FB'); g.addColorStop(1, '#F2F8FD');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND);
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  [[120, 560, 0.7, 8], [700, 540, 0.55, 5]].forEach(([cx, cy, s, sp]) => {
+    const x = ((cx + t * sp) % (W + 300)) - 150;
+    ctx.save(); ctx.translate(x, cy); ctx.scale(s, s); ctx.beginPath();
+    ctx.moveTo(38, 0); ctx.arc(0, 0, 38, 0, 7); ctx.moveTo(93, -18); ctx.arc(45, -18, 48, 0, 7);
+    ctx.moveTo(131, 0); ctx.arc(95, 0, 36, 0, 7); ctx.rect(0, 0, 95, 36); ctx.fill(); ctx.restore();
+  });
+  ctx.fillStyle = '#CFE6C4';
+  ctx.beginPath(); ctx.moveTo(0, GROUND);
+  for (let x = 0; x <= W; x += 20) ctx.lineTo(x, GROUND - 50 - 25 * Math.sin(x / 200) - 12 * Math.sin(x / 70));
+  ctx.lineTo(W, GROUND); ctx.fill();
+}
+
+function drawHouse(t) {
+  // interior
+  ctx.fillStyle = '#E8F1F6'; ctx.fillRect(20, 690, 300, 162);
+  ctx.strokeStyle = 'rgba(120,150,170,0.25)'; ctx.lineWidth = 2;
+  for (let y = 712; y < 850; y += 22) { ctx.beginPath(); ctx.moveTo(34, y); ctx.lineTo(306, y); ctx.stroke(); }
+  for (let x = 56; x < 306; x += 22) { ctx.beginPath(); ctx.moveTo(x, 690); ctx.lineTo(x, 850); ctx.stroke(); }
+  // window
+  ctx.fillStyle = '#A8D8F2'; ctx.fillRect(232, 716, 56, 48);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.strokeRect(232, 716, 56, 48);
+  ctx.beginPath(); ctx.moveTo(260, 716); ctx.lineTo(260, 764); ctx.stroke();
+  // walls, floor, roof
+  ctx.fillStyle = '#D9CBB2'; ctx.fillRect(20, 690, 14, 162); ctx.fillRect(306, 690, 14, 162);
+  ctx.fillStyle = '#B9BEC4'; ctx.fillRect(14, 850, 312, 12);
+  ctx.fillStyle = '#C0533F';
+  ctx.beginPath(); ctx.moveTo(0, 694); ctx.lineTo(170, 598); ctx.lineTo(340, 694); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#9C3F2F'; ctx.fillRect(0, 690, 340, 8);
+  // toilet (side view)
+  ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#B8C2CA'; ctx.lineWidth = 3;
+  roundRect(92, 742, 32, 64, 6); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(106, 806); ctx.lineTo(198, 806);
+  ctx.quadraticCurveTo(196, 836, 168, 838); ctx.lineTo(168, 850); ctx.lineTo(128, 850); ctx.lineTo(128, 830);
+  ctx.quadraticCurveTo(106, 826, 106, 806); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#DDE3E8'; ctx.fillRect(104, 800, 98, 8);
+  // flush handle
+  const fl = Math.max(...FLUSHES.map(f => win(t, f, f + 0.7, 0.15)));
+  ctx.save(); ctx.translate(122, 754); ctx.rotate(-0.5 * fl);
+  ctx.fillStyle = '#9AA6AF'; ctx.fillRect(0, -3, 16, 6); ctx.restore();
+  // flush swirl + label
+  FLUSHES.forEach(f => {
+    const a = win(t, f + 0.1, f + 2.2, 0.3);
+    if (a <= 0) return;
+    ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = C.water; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    for (let k = 0; k < 3; k++) {
+      ctx.beginPath(); const r = 10 + k * 9; const s = t * 9 + k * 2;
+      ctx.ellipse(152, 790, r, r * 0.35, 0, s, s + 3.6); ctx.stroke();
+    }
+    const sc = easeBack(prog(t, f + 0.1, 0.4));
+    ctx.translate(232, 812); ctx.scale(sc, sc); ctx.rotate(-0.12);
+    ctx.fillStyle = C.accent; ctx.font = `900 30px ${FONT}`; ctx.textAlign = 'center';
+    ctx.fillText('FLUSH!', 0, 0);
+    ctx.restore();
+  });
+}
+
+function drawSoil() {
+  ctx.fillStyle = C.soil; ctx.fillRect(0, GROUND, W, H - GROUND);
+  ctx.fillStyle = C.soilTop; ctx.fillRect(0, GROUND, W, 100);
+  for (const [x, y, r, dark] of ROCKS) {
+    ctx.fillStyle = dark ? 'rgba(60,40,20,0.22)' : 'rgba(255,240,210,0.13)';
+    ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.65, 0, 0, 7); ctx.fill();
+  }
+}
+
+// ---------- underground ----------
+function drawPipe(poly, w, flow, t, color = C.water, speed = 160) {
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  path(poly); ctx.strokeStyle = C.pipeOuter; ctx.lineWidth = w; ctx.stroke();
+  path(poly); ctx.strokeStyle = C.pipeInner; ctx.lineWidth = w - 8; ctx.stroke();
+  if (flow > 0) {
+    ctx.save(); ctx.globalAlpha = flow;
+    path(poly); ctx.strokeStyle = color; ctx.lineWidth = w - 12; ctx.setLineDash([26, 14]); ctx.lineDashOffset = -t * speed; ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawChamber(t, x0, x1, liquid, sH, scH) {
+  ctx.fillStyle = C.air; ctx.fillRect(x0, IN.y0, x1 - x0, LIQ - IN.y0);
+  ctx.fillStyle = liquid;
+  ctx.beginPath(); ctx.moveTo(x0, IN.y1);
+  for (let x = x0; x <= x1; x += 10) ctx.lineTo(x, LIQ + 2 * Math.sin(x / 30 + t * 2));
+  ctx.lineTo(x1, IN.y1); ctx.fill();
+  // sludge
+  ctx.fillStyle = C.sludge;
+  ctx.beginPath(); ctx.moveTo(x0, IN.y1);
+  for (let x = x0; x <= x1; x += 8) ctx.lineTo(x, IN.y1 - sH + 4 * Math.sin(x / 23) + 3 * Math.sin(x / 9 + 1));
+  ctx.lineTo(x1, IN.y1); ctx.fill();
+  ctx.fillStyle = 'rgba(255,220,170,0.12)';
+  for (let x = x0 + 10; x < x1; x += 27) for (let k = 0; k < 3; k++) {
+    const y = IN.y1 - 6 - k * 14; if (y > IN.y1 - sH + 8) ctx.fillRect(x + k * 7, y, 5, 3);
+  }
+  // scum
+  if (scH > 0) {
+    ctx.fillStyle = C.scum;
+    ctx.beginPath();
+    for (let x = x0; x <= x1; x += 8) ctx.lineTo(x, LIQ - 5 + 2 * Math.sin(x / 30 + t * 2));
+    for (let x = x1; x >= x0; x -= 8) ctx.lineTo(x, LIQ - 5 + scH + 3 * Math.sin(x / 17 + 2));
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    for (let x = x0 + 14; x < x1; x += 33) { ctx.beginPath(); ctx.arc(x, LIQ + scH * 0.35, 3, 0, 7); ctx.fill(); }
+  }
+}
+
+function drawTank(t) {
+  ctx.fillStyle = C.concrete; ctx.fillRect(TK.x0, TK.y0, TK.x1 - TK.x0, TK.y1 - TK.y0);
+  const liq1 = mix('#7E6A3E', '#A2945F', sepP(t));
+  const liq2 = mix('#9A8B58', '#BDB685', prog(t, 41, 8));
+  drawChamber(t, CH1[0], CH1[1], liq1, sludgeH(t), scumH(t));
+  drawChamber(t, CH2[0], CH2[1], liq2, sludge2H(t), scumH(t) * 0.25);
+  // partition wall with a gap
+  ctx.fillStyle = liq1; ctx.fillRect(CH1[1], HOLE[0], CH2[0] - CH1[1], HOLE[1] - HOLE[0]);
+  ctx.fillStyle = C.concrete;
+  ctx.fillRect(CH1[1], IN.y0, CH2[0] - CH1[1], HOLE[0] - IN.y0);
+  ctx.fillRect(CH1[1], HOLE[1], CH2[0] - CH1[1], IN.y1 - HOLE[1]);
+  ctx.strokeStyle = C.concreteDark; ctx.lineWidth = 3;
+  ctx.strokeRect(TK.x0 + 1.5, TK.y0 + 1.5, TK.x1 - TK.x0 - 3, TK.y1 - TK.y0 - 3);
+  // manhole risers + vent opening
+  MH.forEach(([a, b]) => {
+    ctx.fillStyle = C.concrete; ctx.fillRect(a - 8, GROUND, b - a + 16, TK.y0 - GROUND + 2);
+    ctx.fillStyle = C.air; ctx.fillRect(a, GROUND, b - a, IN.y0 - GROUND + 1);
+  });
+  ctx.fillStyle = C.pipeOuter; ctx.fillRect(VENT[0], GROUND, VENT[1] - VENT[0], IN.y0 - GROUND);
+  ctx.fillStyle = C.pipeInner; ctx.fillRect(VENT[0] + 4, GROUND, VENT[1] - VENT[0] - 8, IN.y0 - GROUND);
+}
+
+function drawParticles(t) {
+  for (const p of PARTS) {
+    const u = t - p.t; if (u < 0 || u > 1.5 + 2.6 + 1.6) continue;
+    let x, y, a = 1;
+    if (u < 1.5) { [x, y] = pointAt(INLET, u / 1.5); }
+    else {
+      const v = clamp((u - 1.5) / 2.6);
+      const ty = p.solid ? IN.y1 - sludgeH(p.t + 4) + 8 + p.j * 0.6 : LIQ + 2 + p.j * 0.3;
+      x = lerp(290, p.tx, easeOut(v)) + Math.sin(u * 3 + p.w) * 4 * (1 - v);
+      y = lerp(1150, ty, p.solid ? easeInOut(v) : easeOut(v));
+      a = 1 - prog(u, 4.1, 1.6);
+    }
+    ctx.globalAlpha = a; ctx.fillStyle = p.solid ? C.solid : C.fat;
+    ctx.beginPath(); ctx.ellipse(x, y, p.r, p.r * (p.solid ? 0.75 : 1), p.w, 0, 7); ctx.fill();
+    if (!p.solid) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.arc(x - p.r * 0.3, y - p.r * 0.3, p.r * 0.3, 0, 7); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawBubbles(t) {
+  ctx.lineWidth = 2;
+  for (const b of BUB) {
+    const u = t - b.t; if (u < 0 || u > b.dur + 0.15) continue;
+    const y = Math.max(LIQ + b.r, b.y0 - b.v * u);
+    const pop = prog(u, b.dur, 0.15);
+    ctx.globalAlpha = 0.85 * (1 - pop);
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    ctx.beginPath(); ctx.arc(b.x + Math.sin(u * 6 + b.x) * 3, y, b.r * (1 + pop), 0, 7); ctx.fill(); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  // gas drifting to the vent
+  const ga = win(t, 29.5, 40, 0.6);
+  if (ga > 0) {
+    ctx.save(); ctx.globalAlpha = ga * 0.8; ctx.setLineDash([6, 8]); ctx.lineDashOffset = t * 30;
+    arrow(VENT[0] - 70, LIQ - 12, (VENT[0] + VENT[1]) / 2, IN.y0 + 6, 'rgba(220,230,235,0.9)', 3);
+    ctx.restore();
+  }
+}
+
+function bacterium(x, y, s, rot) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
+  ctx.strokeStyle = '#3E8E41'; ctx.lineWidth = 2;
+  for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(k * 6, -9); ctx.lineTo(k * 6 + 2, -14); ctx.moveTo(k * 6, 9); ctx.lineTo(k * 6 - 2, 14); ctx.stroke(); }
+  ctx.fillStyle = '#7BC96F'; roundRect(-18, -10, 36, 20, 10); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(5, -2, 4, 0, 7); ctx.arc(13, -2, 4, 0, 7); ctx.fill();
+  ctx.fillStyle = '#1E2A38'; ctx.beginPath(); ctx.arc(6, -1.5, 2, 0, 7); ctx.arc(14, -1.5, 2, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function drawBacteria(t) {
+  const top = IN.y1 - sludgeH(t);
+  BACT.forEach((b, i) => {
+    const s = easeBack(prog(t, b.t, 0.5)); if (s <= 0) return;
+    const x = b.bx + 12 * Math.sin(t * 0.9 + b.ph);
+    const y = Math.min(IN.y1 - 11, top + 18 + (i % 3) * 15 + 4 * Math.sin(t * 1.3 + b.ph));
+    bacterium(x, y, s * 0.9, 0.25 * Math.sin(t * 1.1 + b.ph));
+  });
+}
+
+function drawTransfer(t) {
+  const a = win(t, 40.8, 51, 0.6); if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a * (0.55 + 0.25 * Math.sin(t * 4));
+  arrow(560, 1175, 668, 1175, '#FFFFFF', 6);
+  ctx.restore();
+  ctx.fillStyle = '#6B5530';
+  for (let i = 0; i < 10; i++) {
+    const u = ((t - 40.8 + i * 0.2) % 2) / 2;
+    ctx.globalAlpha = a * Math.sin(u * Math.PI);
+    ctx.beginPath(); ctx.arc(lerp(560, 670, u), 1165 + (i % 3) * 10 + 3 * Math.sin(t * 5 + i), 3.5, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  for (const d of SETTLE2) {
+    const u = t - d.t; if (u < 0 || u > 4.5) continue;
+    ctx.globalAlpha = 1 - prog(u, 3.5, 1);
+    ctx.beginPath(); ctx.arc(d.x, lerp(d.y, IN.y1 - sludge2H(t) + 4, easeInOut(clamp(u / 3.5))), 3, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawPit(t) {
+  // wet halo in the soil
+  const hp = easeOut(prog(t, 52.5, 7));
+  if (hp > 0) {
+    const g = ctx.createRadialGradient(970, 1560, 10, 970, 1560, 260 * hp);
+    g.addColorStop(0, 'rgba(60,120,175,0.32)'); g.addColorStop(1, 'rgba(60,120,175,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(970, 1560, 260 * hp, 230 * hp, 0, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = '#2E2A26'; ctx.fillRect(PIT.x0, PIT.y0, PIT.x1 - PIT.x0, 80);
+  ctx.fillStyle = '#6E5A45'; ctx.fillRect(PIT.x0, 1150, PIT.x1 - PIT.x0, PIT.y1 - 1150);
+  for (const [x, y, r, d] of GRAVEL) { ctx.fillStyle = d ? '#9C9C94' : '#7F7F78'; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.8, 0, 0, 7); ctx.fill(); }
+  const wy = pitWaterY(t);
+  if (wy < PIT.y1) { ctx.fillStyle = 'rgba(80,160,215,0.5)'; ctx.fillRect(PIT.x0 + 14, wy, PIT.x1 - PIT.x0 - 28, PIT.y1 - wy); }
+  // perforated ring walls + cover slab
+  ctx.fillStyle = C.concrete;
+  for (let y = PIT.y0; y < PIT.y1; y += 42) { ctx.fillRect(PIT.x0, y, 14, 32); ctx.fillRect(PIT.x1 - 14, y, 14, 32); }
+  ctx.fillRect(PIT.x0 - 6, PIT.y0 - 8, PIT.x1 - PIT.x0 + 12, 14);
+  // drops falling from the outlet
+  for (const d of DROPS) {
+    const u = t - d; if (u < 0) continue;
+    const y = 1115 + 800 * u * u;
+    if (y < wy) { ctx.fillStyle = C.water; ctx.beginPath(); ctx.ellipse(908, y, 4, 6, 0, 0, 7); ctx.fill(); }
+    else {
+      const ru = u - Math.sqrt((wy - 1115) / 800); if (ru > 0.45) continue;
+      ctx.strokeStyle = `rgba(255,255,255,${0.8 * (1 - ru / 0.45)})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(915, wy, 6 + ru * 50, 2 + ru * 10, 0, 0, 7); ctx.stroke();
+    }
+  }
+  // seepage into the soil
+  ctx.fillStyle = C.water;
+  for (const s of SEEP) {
+    const u = (t - s.t) / 2.6; if (u < 0 || u > 1) continue;
+    const x0 = s.side ? PIT.x0 : lerp(PIT.x0 + 20, PIT.x1 - 20, s.s);
+    const y0 = s.side ? lerp(Math.max(wy, 1300), PIT.y1, s.s) : PIT.y1;
+    ctx.globalAlpha = Math.sin(u * Math.PI) * 0.9;
+    ctx.beginPath(); ctx.ellipse(x0 + s.dx * u, y0 + s.dy * u, 4, 5.5, 0, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- surface ----------
+function hoseDeploy(t) { return easeOut(prog(t, 66.2, 1.0)) * (1 - easeInOut(prog(t, 72.9, 0.6))); }
+function truckOffset(t) { return lerp(620, 0, easeOut(prog(t, 63.4, 2.4))); }
+function hosePoly(t) {
+  const off = truckOffset(t); const pts = [];
+  const P0 = [610 + off, 800], P1 = [500, 740], P2 = [430, 820];
+  for (let i = 0; i <= 20; i++) { const u = i / 20; pts.push([(1 - u) * (1 - u) * P0[0] + 2 * u * (1 - u) * P1[0] + u * u * P2[0], (1 - u) * (1 - u) * P0[1] + 2 * u * (1 - u) * P1[1] + u * u * P2[1]]); }
+  pts.push([430, 1360]);
+  return pts;
+}
+function drawHose(t) {
+  const d = hoseDeploy(t); if (d <= 0) return;
+  const poly = polyPartial(hosePoly(t), d);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  path(poly); ctx.strokeStyle = '#2E3A44'; ctx.lineWidth = 18; ctx.stroke();
+  const f = win(t, 67, 72.6, 0.3);
+  if (f > 0) {
+    ctx.save(); ctx.globalAlpha = f; path(poly); ctx.strokeStyle = '#7A5530'; ctx.lineWidth = 8;
+    ctx.setLineDash([18, 12]); ctx.lineDashOffset = t * 220; ctx.stroke(); ctx.restore();
+  }
+}
+
+function drawSurface(t) {
+  ctx.fillStyle = C.grass; ctx.fillRect(0, GROUND - 6, W, 14);
+  ctx.fillStyle = C.grassDark; ctx.fillRect(0, GROUND + 8, W, 4);
+  // riser openings + lids
+  MH.forEach(([a, b], i) => {
+    ctx.fillStyle = C.concrete; ctx.fillRect(a - 8, GROUND - 6, b - a + 16, 18);
+    ctx.fillStyle = C.air; ctx.fillRect(a, GROUND - 6, b - a, 18);
+    const open = i === 0 ? 110 * easeInOut(prog(t, 65.6, 0.6)) * (1 - easeInOut(prog(t, 73.4, 0.5))) : 0;
+    ctx.fillStyle = '#5D646C'; roundRect(a - 14 + open, GROUND - 12, b - a + 28, 12, 3); ctx.fill();
+    ctx.fillStyle = '#737B84'; ctx.fillRect(a - 6 + open, GROUND - 9, b - a + 12, 3);
+  });
+  // vent pipe above ground
+  ctx.fillStyle = C.pipeOuter; ctx.fillRect(VENT[0], 700, VENT[1] - VENT[0], GROUND - 700);
+  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(VENT[0] + 3, 700, 4, GROUND - 700);
+  ctx.fillStyle = '#6A747D'; roundRect(VENT[0] - 14, 686, VENT[1] - VENT[0] + 28, 14, 6); ctx.fill();
+}
+
+function drawPuffs(t) {
+  for (const p of PUFFS) {
+    const u = t - p; if (u < 0 || u > 2.2) continue;
+    ctx.globalAlpha = 0.5 * (1 - u / 2.2);
+    ctx.fillStyle = '#D2D8DD';
+    ctx.beginPath(); ctx.arc(548 + 22 * u + 6 * Math.sin(u * 3), 676 - 60 * u, 8 + 12 * u, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawTruck(t) {
+  if (t < 63.3) return;
+  const off = truckOffset(t);
+  const jig = t > 65.8 ? Math.sin(t * 55) * 0.8 : Math.sin(t * 30) * 1.2;
+  ctx.save(); ctx.translate(off, jig);
+  ctx.fillStyle = '#3A3F45'; ctx.fillRect(600, 820, 440, 20);
+  ctx.fillStyle = '#E9A23B'; roundRect(608, 728, 296, 94, 40); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.3)'; roundRect(628, 742, 256, 12, 6); ctx.fill();
+  ctx.fillStyle = '#FFFFFF'; ctx.font = `800 26px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('VACUUM', 756, 795);
+  // fill gauge
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(840, 770, 18, 40);
+  ctx.fillStyle = '#6B4A2A'; const g = 36 * pumpP(t); ctx.fillRect(842, 808 - g, 14, g);
+  ctx.fillStyle = '#2F6FB3';
+  ctx.beginPath(); ctx.moveTo(910, 822); ctx.lineTo(910, 750); ctx.lineTo(990, 750); ctx.lineTo(1040, 790); ctx.lineTo(1040, 822); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#A8D8F2'; ctx.beginPath(); ctx.moveTo(960, 760); ctx.lineTo(988, 760); ctx.lineTo(1024, 790); ctx.lineTo(960, 790); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#4A4F55'; ctx.beginPath(); ctx.arc(614, 800, 12, 0, 7); ctx.fill();
+  [680, 850, 990].forEach(x => {
+    ctx.fillStyle = '#2B2B2B'; ctx.beginPath(); ctx.arc(x, 846, 26, 0, 7); ctx.fill();
+    ctx.fillStyle = '#B0B6BC'; ctx.beginPath(); ctx.arc(x, 846, 11, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#2B2B2B'; ctx.lineWidth = 3; const r = off / 26;
+    ctx.beginPath(); ctx.moveTo(x + Math.cos(r) * 10, 846 + Math.sin(r) * 10); ctx.lineTo(x - Math.cos(r) * 10, 846 - Math.sin(r) * 10); ctx.stroke();
+  });
+  ctx.restore();
+}
+
+// ---------- UI ----------
+function tag(text, bx, by, ax, ay, a) {
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.font = `700 26px ${FONT}`;
+  const w = ctx.measureText(text).width + 28, h = 44;
+  const cx = clamp(ax, bx, bx + w), cy = clamp(ay, by, by + h);
+  const sx = ax < bx ? bx : ax > bx + w ? bx + w : cx;
+  const sy = ay < by ? by : ay > by + h ? by + h : by + h / 2;
+  ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ax, ay); ctx.stroke();
+  ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(ax, ay, 7, 0, 7); ctx.fill();
+  ctx.fillStyle = C.accent2; ctx.beginPath(); ctx.arc(ax, ay, 4, 0, 7); ctx.fill();
+  ctx.shadowColor = 'rgba(0,0,0,0.25)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+  ctx.fillStyle = '#FFFFFF'; roundRect(bx, by, w, h, 12); ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = C.ink; ctx.textBaseline = 'middle'; ctx.fillText(text, bx + 14, by + h / 2 + 1);
+  ctx.restore();
+}
+function drawTags(t) {
+  for (const g of TAGS) {
+    const a = prog(t, g.t, 0.35) * (1 - prog(t, stepEnd(g.step) - 0.4, 0.4));
+    if (a > 0) tag(g.text, g.bx, g.by - (1 - easeOut(prog(t, g.t, 0.35))) * 12, g.ax, g.ay, a);
+  }
+}
+
+function panelBox(y, h) {
+  ctx.shadowColor = 'rgba(30,42,56,0.18)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 8;
+  ctx.fillStyle = 'rgba(255,255,255,0.92)'; roundRect(60, y, 960, h, 30); ctx.fill();
+  ctx.shadowColor = 'transparent';
+}
+
+function drawIntro(t) {
+  const a = prog(t, 0.3, 0.6) * (1 - prog(t, 4.5, 0.5));
+  if (a <= 0) return;
+  const dy = (1 - easeOut(prog(t, 0.3, 0.9))) * 30;
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(0, dy);
+  panelBox(80, 420);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = C.accent; ctx.font = `700 30px ${FONT}`; ctx.fillText('THE COMPLETE GUIDE', W / 2, 170);
+  ctx.fillStyle = C.ink; ctx.font = `800 100px ${FONT}`;
+  ctx.fillText('How a Septic', W / 2, 285); ctx.fillText('Tank Works', W / 2, 395);
+  ctx.fillStyle = C.sub; ctx.font = `500 38px ${FONT}`; ctx.fillText('From flush to soil, step by step', W / 2, 460);
+  ctx.restore();
+}
+
+function drawStepPanel(t) {
+  STEPS.forEach((st, i) => {
+    const s = S[i], e = stepEnd(i);
+    const a = prog(t, s, 0.45) * (1 - prog(t, e - 0.35, 0.35));
+    if (a <= 0) return;
+    const dy = (1 - easeOut(prog(t, s, 0.6))) * -30;
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(0, dy);
+    panelBox(80, 420);
+    ctx.fillStyle = C.accent; ctx.beginPath(); ctx.arc(150, 170, 50, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = `800 54px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(i + 1), 150, 173);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = C.accent; ctx.font = `700 26px ${FONT}`; ctx.fillText(`STEP ${i + 1} OF 6`, 225, 155);
+    ctx.fillStyle = C.ink; ctx.font = `800 58px ${FONT}`; ctx.fillText(st.title, 225, 212);
+    ctx.fillStyle = C.sub; ctx.font = `500 37px ${FONT}`;
+    wrap(st.text, 860).forEach((ln, k) => ctx.fillText(ln, 110, 305 + k * 52));
+    ctx.restore();
+  });
+}
+
+function drawProgress(t) {
+  const a = prog(t, 4.6, 0.5) * (1 - prog(t, OUTRO, 0.5));
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(25,18,10,0.45)'; ctx.fillRect(0, 1745, W, H - 1745);
+  const x0 = 60, segW = 150, gap = 12;
+  for (let i = 0; i < 6; i++) {
+    const x = x0 + i * (segW + gap);
+    ctx.fillStyle = 'rgba(255,255,255,0.3)'; roundRect(x, 1800, segW, 12, 6); ctx.fill();
+    const p = prog(t, S[i], stepEnd(i) - S[i]);
+    if (p > 0) { ctx.fillStyle = '#FFFFFF'; roundRect(x, 1800, Math.max(12, segW * p), 12, 6); ctx.fill(); }
+    const active = t >= S[i] && t < stepEnd(i);
+    ctx.fillStyle = active ? '#FFFFFF' : 'rgba(255,255,255,0.7)';
+    ctx.font = `${active ? 800 : 600} 27px ${FONT}`; ctx.fillText(STEPS[i].short, x, 1852);
+  }
+  ctx.restore();
+}
+
+function drawOutro(t) {
+  const a = prog(t, OUTRO, 0.6);
+  if (a <= 0) return;
+  const dy = (1 - easeOut(a)) * -30;
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(0, dy);
+  panelBox(80, 490);
+  ctx.fillStyle = C.ink; ctx.font = `800 62px ${FONT}`; ctx.fillText('Keep it healthy', 110, 175);
+  const items = [['ok', 'Pump out every 2 to 5 years'], ['ok', 'Use water wisely'], ['no', 'No wipes, pads or plastics'], ['no', 'No cooking oil or harsh chemicals']];
+  items.forEach(([k, txt], i) => {
+    const p = easeBack(prog(t, OUTRO + 1 + i * 0.6, 0.4)); if (p <= 0) return;
+    const y = 262 + i * 64;
+    ctx.save(); ctx.globalAlpha = a * clamp(p);
+    ctx.fillStyle = k === 'ok' ? '#3BA55C' : '#D9534F';
+    ctx.beginPath(); ctx.arc(132, y - 12, 21 * p, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 4.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
+    if (k === 'ok') { ctx.moveTo(122, y - 12); ctx.lineTo(129, y - 4); ctx.lineTo(143, y - 21); }
+    else { ctx.moveTo(124, y - 20); ctx.lineTo(140, y - 4); ctx.moveTo(140, y - 20); ctx.lineTo(124, y - 4); }
+    ctx.stroke();
+    ctx.fillStyle = C.ink; ctx.font = `600 37px ${FONT}`; ctx.fillText(txt, 172, y);
+    ctx.restore();
+  });
+  const f = prog(t, 77.8, 0.5);
+  ctx.globalAlpha = a * f; ctx.fillStyle = C.accent2; ctx.font = `800 34px ${FONT}`;
+  ctx.fillText('Save this for later and share it!', 110, 535);
+  ctx.restore();
+}
+
+function fade(t) {
+  const a = Math.max(1 - prog(t, 0, 0.5), prog(t, DURATION - 0.8, 0.8));
+  if (a > 0) { ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.fillRect(0, 0, W, H); }
+}
+
+// ---------- frame ----------
+function draw(t) {
+  ctx.clearRect(0, 0, W, H);
+  drawSky(t);
+  drawHouse(t);
+  drawSoil();
+  // cut-away reveal of everything underground
+  const rp = easeInOut(prog(t, 0.8, 2.4));
+  const ry = GROUND + (H - GROUND) * rp;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, GROUND, W, ry - GROUND); ctx.clip();
+  drawPit(t);
+  drawPipe(INLET, 24, inletFlow(t), t);
+  drawPipe([[290, 1040], [290, 1028]], 24, 0, t);
+  drawTank(t);
+  drawPipe(INLET.slice(2), 24, inletFlow(t), t);
+  drawPipe([[290, 1040], [290, 1028]], 24, 0, t);
+  drawPipe(OUTLET, 24, outletFlow(t), t, '#8FCBEF', 120);
+  drawPipe([[770, 1065], [770, 1036]], 24, 0, t);
+  drawParticles(t);
+  drawBacteria(t);
+  drawBubbles(t);
+  drawTransfer(t);
+  ctx.restore();
+  if (rp > 0 && rp < 1) {
+    ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(0, ry - 3, W, 6);
+  }
+  drawSurface(t);
+  drawTruck(t);
+  drawHose(t);
+  drawPuffs(t);
+  drawTags(t);
+  drawIntro(t);
+  drawStepPanel(t);
+  drawProgress(t);
+  drawOutro(t);
+  fade(t);
+}
+
+window.DURATION = DURATION;
+window.SFX = SFX;
+window.draw = draw;
+window.ready = document.fonts.load(`800 40px Inter`).then(() => document.fonts.load(`500 40px Inter`)).then(() => document.fonts.load(`700 40px Inter`)).then(() => true);
+
+if (!navigator.webdriver) {
+  const start = performance.now();
+  (function loop() { draw(((performance.now() - start) / 1000) % DURATION); requestAnimationFrame(loop); })();
+} else draw(0);
+</script>
+</body>
+</html>
