@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Ideal Kitchen Set Dimensions</title>
+<style>
+  html,body{margin:0;background:#111;}
+  canvas{display:block;height:100vh;width:auto;margin:0 auto;}
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Vertical (9:16) tutorial on ergonomic kitchen set dimensions.
+// The kitchen follows the user's reference design: L-shaped run + breakfast bar,
+// sage green and white cabinets, subway tiles, under-cabinet LED, slim hood, black fridge.
+// Sizes are common ergonomic guidelines. draw(t) is deterministic; window.SFX feeds audio.py.
+const W = 1080, H = 1920, DURATION = 86;
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const FONT = 'Inter, "DejaVu Sans", sans-serif';
+
+// ---------- helpers ----------
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const prog = (t, s, d) => clamp((t - s) / d);
+const lerp = (a, b, p) => a + (b - a) * p;
+const easeOut = p => 1 - Math.pow(1 - p, 3);
+const easeInOut = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+const easeBack = p => { const c1 = 1.70158, c3 = c1 + 1; return p <= 0 ? 0 : 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function wrap(text, maxW) {
+  const words = text.split(' '); const lines = []; let line = '';
+  for (const w of words) {
+    const test = line ? line + ' ' + w : w;
+    if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = w; } else line = test;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+function line(x0, y0, x1, y1) { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+function arrowHead(x, y, ang, s) {
+  ctx.beginPath(); ctx.moveTo(x, y);
+  ctx.lineTo(x - Math.cos(ang - 0.45) * s, y - Math.sin(ang - 0.45) * s);
+  ctx.lineTo(x - Math.cos(ang + 0.45) * s, y - Math.sin(ang + 0.45) * s); ctx.fill();
+}
+function rect(x0, y0, x1, y1, fill, stroke) {
+  const x = Math.min(x0, x1), y = Math.min(y0, y1), w = Math.abs(x1 - x0), h = Math.abs(y1 - y0);
+  if (fill) { ctx.fillStyle = fill; ctx.fillRect(x, y, w, h); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2); }
+}
+
+const C = {
+  bg: '#E3E9E5', ink: '#1E2A38', sub: '#4A5A6C', accent: '#E07A2E', dim: '#2A3B36',
+  sage: '#A9BCAD', sageDark: '#8DA192', sageDeep: '#6F8274', white: '#F5F6F3', line: '#7E8F83',
+  top: '#BFC3C5', topEdge: '#A3A8AB', tile: '#F7F7F4', grout: '#D5D8D4', wall: '#F2F2EE',
+  floor: '#8D9193', black: '#1F2326', fridge: '#2B2E33', led: '255,214,102', person: '#5B6F8A'
+};
+
+// ---------- timeline ----------
+const S = [5, 15.5, 26, 36.5, 47, 57.5, 68];
+const OUTRO = 78.5;
+const stepEnd = i => i < S.length - 1 ? S[i + 1] : OUTRO;
+const STEPS = [
+  { short: 'Height', title: 'Worktop height', text: 'The worktop should sit 85 to 90 cm from the floor, about 15 cm below your elbow. Add a 10 cm toe kick at the bottom.' },
+  { short: 'Depth', title: 'Worktop depth', text: 'Base cabinets are 60 cm deep, so you can still reach the back. Set the toe kick about 7 cm in to leave room for your feet.' },
+  { short: 'Splash', title: 'Backsplash & hood', text: 'Leave 60 to 70 cm between the worktop and the wall cabinets. Mount the hood 65 to 75 cm above the hob.' },
+  { short: 'Wall', title: 'Wall cabinets', text: 'Keep wall cabinets 30 to 35 cm deep and 70 to 80 cm tall, so the top shelf stays within reach. LED strips light the worktop.' },
+  { short: 'Bar', title: 'Breakfast bar', text: 'A 90 cm counter pairs with 65 cm stools, with 25 to 30 cm of overhang for knees. For a 105 cm bar, use 75 cm stools.' },
+  { short: 'Aisle', title: 'Walkways', text: 'Leave 100 to 120 cm between counters, so two people can pass and every door and drawer opens fully.' },
+  { short: 'Triangle', title: 'The work triangle', text: 'Keep each side between sink, stove and fridge 120 to 270 cm. Leave 40 cm of worktop beside the hob and a gap around the fridge.' }
+];
+
+// which drawing is on screen
+const VIEWS = [['elev', -9, 15.5], ['side', 15.5, 26], ['elev', 26, 36.5], ['side', 36.5, 47], ['bar', 47, 57.5], ['plan', 57.5, 78.5], ['elev', 78.5, 99]];
+function viewAlpha(name, t) {
+  let a = 0;
+  for (const [n, s, e] of VIEWS) if (n === name) a = Math.max(a, clamp((t - s) / 0.5 + 0.5) * clamp((e - t) / 0.5 + 0.5));
+  return a;
+}
+
+// ---------- sound timeline ----------
+const SFX = [];
+const sfx = (type, t, o = {}) => SFX.push(Object.assign({ type, t }, o));
+
+// annotations: dimension lines and tags, each tied to a step
+const ANN = [];
+const dimA = (step, t, kind, args) => ANN.push({ step, t, kind, args });
+
+// ---------- ELEVATION (front view of the hob wall), 2.8 px per cm ----------
+const EK = 2.8, EX = cm => 100 + cm * EK, EY = cm => 1640 - cm * EK;
+const RUN = 280;
+
+function buildP(t) {
+  // intro build-up; everything complete after the intro
+  return {
+    base: easeOut(prog(t, 0.8, 0.6)), top: easeOut(prog(t, 1.3, 0.5)), tiles: prog(t, 1.7, 0.6),
+    upper: easeOut(prog(t, 2.3, 0.6)), hood: easeBack(prog(t, 2.8, 0.5)), led: prog(t, 3.3, 0.4)
+  };
+}
+[['whoosh', 0.4, { vol: 0.5, dur: 1.2 }], ['pop', 0.5, { vol: 0.5 }], ['thump', 0.95, { vol: 0.45 }], ['tok', 1.45, { vol: 0.5 }],
+ ['tok', 1.8, { vol: 0.3 }], ['tok', 1.95, { vol: 0.3 }], ['tok', 2.1, { vol: 0.3 }], ['thump', 2.5, { vol: 0.35 }],
+ ['clink', 2.95, { vol: 0.35, pitch: 0.8 }], ['switch', 3.3, { vol: 0.5 }], ['hum', 3.35, { dur: 1.6, vol: 0.15 }]].forEach(([k, t, o]) => sfx(k, t, o));
+
+function drawElevation(t, a) {
+  if (a <= 0) return;
+  const P = buildP(t);
+  ctx.save(); ctx.globalAlpha = a;
+  // wall, ceiling line, floor
+  rect(40, EY(262), 1040, EY(0), C.wall);
+  rect(40, EY(0), 1040, EY(0) + 40, C.floor);
+  ctx.fillStyle = 'rgba(255,255,255,0.15)'; for (let x = 40; x < 1040; x += 168) ctx.fillRect(x, EY(0), 2, 40);
+  // tiles (backsplash)
+  if (P.tiles > 0) {
+    ctx.save(); ctx.globalAlpha = a * P.tiles;
+    rect(EX(0), EY(155), EX(RUN), EY(85), C.tile);
+    ctx.strokeStyle = C.grout; ctx.lineWidth = 2;
+    const th = 7.5 * EK, tw = 15 * EK;
+    for (let r = 0, y = EY(85); y > EY(155); r++, y -= th) {
+      line(EX(0), y, EX(RUN), y);
+      for (let x = EX(0) + (r % 2) * tw / 2; x < EX(RUN); x += tw) line(x, y, x, Math.max(EY(155), y - th));
+    }
+    // socket
+    rect(EX(20), EY(120), EX(30), EY(112), '#FFFFFF', '#9AA3A8');
+    ctx.restore();
+  }
+  // LED glow on the backsplash
+  if (P.led > 0) {
+    const g = ctx.createLinearGradient(0, EY(155), 0, EY(110));
+    g.addColorStop(0, `rgba(${C.led},${0.75 * P.led})`); g.addColorStop(1, `rgba(${C.led},0)`);
+    ctx.fillStyle = g; ctx.fillRect(EX(0), EY(155), EX(RUN) - EX(0), EY(110) - EY(155));
+    const g2 = ctx.createLinearGradient(0, EY(85) - 30, 0, EY(85));
+    g2.addColorStop(0, `rgba(${C.led},0)`); g2.addColorStop(1, `rgba(${C.led},${0.35 * P.led})`);
+    ctx.fillStyle = g2; ctx.fillRect(EX(0), EY(85) - 30, EX(RUN) - EX(0), 30);
+  }
+  // base cabinets
+  if (P.base > 0) {
+    ctx.save(); ctx.translate(0, (1 - P.base) * 120); ctx.globalAlpha = a * P.base;
+    rect(EX(0), EY(10), EX(RUN), EY(0), C.sageDeep);
+    rect(EX(0), EY(82), EX(RUN), EY(10), C.sage);
+    ctx.strokeStyle = C.line; ctx.lineWidth = 2;
+    // drawer stack + doors (handleless, like the reference)
+    [EY(57), EY(34)].forEach(y => line(EX(0), y, EX(45), y));
+    for (let x = 45; x < RUN; x += 47) line(EX(x), EY(82), EX(x), EY(10));
+    ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(EX(0), EY(82), EX(RUN) - EX(0), 4);
+    ctx.restore();
+  }
+  // worktop
+  if (P.top > 0) {
+    ctx.save(); ctx.globalAlpha = a * P.top; ctx.translate(0, (1 - P.top) * -60);
+    rect(EX(-2), EY(85), EX(RUN + 2), EY(82), C.top);
+    ctx.fillStyle = C.topEdge; ctx.fillRect(EX(-2), EY(82) - 3, EX(RUN + 2) - EX(-2), 3);
+    // hob
+    rect(EX(110), EY(87), EX(180), EY(85), C.black);
+    ctx.fillStyle = '#C9A23A'; [135, 160].forEach(x => { ctx.beginPath(); ctx.arc(EX(x), EY(87), 6, Math.PI, 0); ctx.fill(); });
+    ctx.restore();
+  }
+  // wall cabinets: white lower doors, sage upper boxes, sage bulkhead
+  if (P.upper > 0) {
+    ctx.save(); ctx.globalAlpha = a * P.upper; ctx.translate(0, (1 - P.upper) * -120);
+    rect(EX(0), EY(200), EX(RUN), EY(155), C.white);
+    rect(EX(0), EY(225), EX(RUN), EY(200), C.sage);
+    ctx.fillStyle = C.sageDark; roundRect(EX(-8), EY(240), EX(RUN + 4) - EX(-8), EY(225) - EY(240), 10); ctx.fill();
+    ctx.strokeStyle = '#C9CFCB'; ctx.lineWidth = 2;
+    for (let x = 0; x < RUN; x += 40) line(EX(x), EY(200), EX(x), EY(155));
+    ctx.strokeStyle = C.line;
+    for (let x = 0; x < RUN; x += 40) line(EX(x), EY(225), EX(x), EY(200));
+    line(EX(0), EY(200), EX(RUN), EY(200));
+    rect(EX(-1), EY(155) - 3, EX(RUN + 1), EY(155) + 3, '#DCE3DF');
+    ctx.restore();
+  }
+  // slim hood above the hob
+  if (P.hood > 0) {
+    ctx.save(); ctx.globalAlpha = a * clamp(P.hood);
+    ctx.translate(EX(145), EY(155)); ctx.scale(P.hood, P.hood);
+    rect(-EK * 38, -EK * 2, EK * 38, EK * 6, C.black);
+    ctx.fillStyle = '#3A4046'; ctx.fillRect(-EK * 36, EK * 4, EK * 72, 4);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// hood fan + steam (step 3)
+function drawSteam(t, a) {
+  const s = clamp(Math.min((t - 30) / 0.4, (36 - t) / 0.4)) * a;
+  if (s <= 0) return;
+  ctx.save();
+  for (let k = 0; k < 7; k++) {
+    const u = ((t - 30) * 0.6 + k / 7) % 1;
+    ctx.globalAlpha = s * 0.45 * Math.sin(u * Math.PI);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.arc(EX(130 + (k % 3) * 15) + Math.sin(u * 6 + k) * 10, lerp(EY(90), EY(150), u), 10 + u * 14, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = s; ctx.fillStyle = `rgba(${C.led},0.9)`; ctx.fillRect(EX(120), EY(152) + 2, EK * 50, 4);
+  ctx.restore();
+}
+
+function personFront(cx, footY, hPx, a) {
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = C.person;
+  const u = hPx / 100;
+  ctx.beginPath(); ctx.arc(cx, footY - 93 * u, 7 * u, 0, 7); ctx.fill();
+  roundRect(cx - 12 * u, footY - 84 * u, 24 * u, 38 * u, 6 * u); ctx.fill();
+  roundRect(cx - 11 * u, footY - 50 * u, 10 * u, 50 * u, 4 * u); ctx.fill();
+  roundRect(cx + 1 * u, footY - 50 * u, 10 * u, 50 * u, 4 * u); ctx.fill();
+  // arms bent at the elbow, forearms forward (shown short)
+  roundRect(cx - 17 * u, footY - 82 * u, 6 * u, 21 * u, 3 * u); ctx.fill();
+  roundRect(cx + 11 * u, footY - 82 * u, 6 * u, 21 * u, 3 * u); ctx.fill();
+  roundRect(cx - 19 * u, footY - 63 * u, 8 * u, 5 * u, 2.5 * u); ctx.fill();
+  roundRect(cx + 11 * u, footY - 63 * u, 8 * u, 5 * u, 2.5 * u); ctx.fill();
+  ctx.restore();
+}
+
+// ---------- SIDE SECTION (profile of base + wall cabinets), 4 px per cm ----------
+const SK = 4, WALLX = 860, SY = cm => 1660 - cm * SK, SX = cm => WALLX - cm * SK; // SX: distance from wall
+
+function personSide(x, footY, hPx, a, reachUp = 0) {
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = C.person; ctx.strokeStyle = C.person; ctx.lineCap = 'round';
+  const u = hPx / 100;
+  ctx.beginPath(); ctx.arc(x + 2 * u, footY - 93 * u, 7 * u, 0, 7); ctx.fill();
+  roundRect(x - 7 * u, footY - 84 * u, 15 * u, 38 * u, 6 * u); ctx.fill();
+  roundRect(x - 6 * u, footY - 50 * u, 11 * u, 50 * u, 4 * u); ctx.fill();
+  ctx.fillRect(x - 6 * u, footY - 3 * u, 18 * u, 3 * u);
+  ctx.lineWidth = 6 * u;
+  const sh = [x, footY - 81 * u];
+  const el = [x + 3 * u, footY - 62 * u];
+  const hand = reachUp > 0 ? [lerp(x + 22 * u, x + 26 * u, reachUp), lerp(footY - 60 * u, footY - 118 * u, reachUp)] : [x + 22 * u, footY - 58 * u];
+  const elb = reachUp > 0 ? [lerp(el[0], x + 14 * u, reachUp), lerp(el[1], footY - 100 * u, reachUp)] : el;
+  ctx.beginPath(); ctx.moveTo(sh[0], sh[1]); ctx.lineTo(elb[0], elb[1]); ctx.lineTo(hand[0], hand[1]); ctx.stroke();
+  ctx.restore();
+}
+
+function drawSide(t, a) {
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a;
+  rect(40, SY(262), WALLX, SY(0), C.wall);
+  rect(WALLX, SY(262), 1040, SY(0) + 40, '#C9CEC9');           // cut wall
+  ctx.fillStyle = 'rgba(0,0,0,0.12)'; for (let y = SY(262) + 10; y < SY(0); y += 22) { ctx.fillRect(WALLX + 10, y, 150, 2); }
+  rect(40, SY(0), WALLX, SY(0) + 40, C.floor);
+  rect(40, SY(262) - 6, 1040, SY(262), '#C9CEC9');              // ceiling
+  // backsplash tile thickness
+  rect(WALLX - 4, SY(155), WALLX, SY(85), C.grout);
+  // base cabinet in section
+  rect(SX(60) + 28, SY(10), WALLX, SY(0), C.sageDeep);          // recessed toe kick (7 cm)
+  rect(SX(60), SY(82), WALLX, SY(10), C.sage, C.line);
+  rect(SX(60), SY(82), SX(58), SY(10), C.sageDark);            // door thickness
+  ctx.strokeStyle = C.line; ctx.lineWidth = 2; line(SX(58), SY(46), WALLX, SY(46));
+  rect(SX(62), SY(85), WALLX, SY(82), C.top);
+  ctx.fillStyle = C.topEdge; ctx.fillRect(SX(62), SY(82) - 3, SX(0) - SX(62), 3);
+  // wall cabinet in section + bulkhead
+  rect(SX(35), SY(225), WALLX, SY(155), C.white, '#C9CFCB');
+  rect(SX(35), SY(225), SX(33), SY(155), '#E3E7E4');
+  ctx.strokeStyle = '#C9CFCB'; line(SX(33), SY(190), WALLX, SY(190));
+  rect(SX(40), SY(240), WALLX, SY(225), C.sageDark);
+  // LED strip + light cone
+  const led = prog(t, 0, 1) * (t < 36.5 ? 1 : prog(t, 42, 0.3));
+  rect(SX(33), SY(155), SX(28), SY(154), '#FFF3C4');
+  if (led > 0) {
+    ctx.fillStyle = `rgba(${C.led},${0.32 * led})`;
+    ctx.beginPath(); ctx.moveTo(SX(33), SY(154)); ctx.lineTo(SX(28), SY(154)); ctx.lineTo(WALLX, SY(85)); ctx.lineTo(SX(52), SY(85)); ctx.closePath(); ctx.fill();
+  }
+  // person at the counter; reaches up during step 4
+  const reach = clamp(Math.min((t - 44.6) / 0.6, (46.6 - t) / 0.6));
+  personSide(SX(60) - 120, SY(0), 160 * SK, a, reach);
+  ctx.restore();
+}
+
+// ---------- BAR SECTION, 4 px per cm ----------
+const BY = cm => 1660 - cm * 4;
+function drawBar(t, a) {
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a;
+  rect(40, BY(262), 1040, BY(0), C.wall);
+  rect(40, BY(0), 1040, BY(0) + 40, C.floor);
+  // peninsula: worktop 75 cm deep with 30 cm overhang, sage body (waterfall end like the reference)
+  rect(560, BY(90), 900, BY(86), C.sageDark);
+  rect(680, BY(86), 900, BY(0), C.sage, C.line);
+  ctx.strokeStyle = C.line; ctx.lineWidth = 2; line(690, BY(60), 890, BY(60)); line(690, BY(30), 890, BY(30));
+  ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(560, BY(90), 340, 4);
+  // stool slides in
+  const sp = easeOut(prog(t, 47.6, 0.8));
+  const sx = lerp(-200, 0, sp);
+  ctx.save(); ctx.translate(sx, 0);
+  ctx.fillStyle = C.black; roundRect(440, BY(65), 130, 14, 7); ctx.fill();
+  ctx.strokeStyle = C.black; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  line(455, BY(63), 440, BY(0)); line(555, BY(63), 570, BY(0)); line(450, BY(25), 560, BY(25));
+  ctx.restore();
+  // seated person
+  const pa = prog(t, 48.6, 0.6);
+  if (pa > 0) {
+    ctx.save(); ctx.globalAlpha = a * pa; ctx.fillStyle = C.person; ctx.strokeStyle = C.person; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const hip = [505, BY(68)], knee = [650, BY(70)], foot = [648, BY(25)];
+    ctx.lineWidth = 34; ctx.beginPath(); ctx.moveTo(hip[0], hip[1]); ctx.lineTo(knee[0], knee[1]); ctx.stroke();
+    ctx.lineWidth = 26; ctx.beginPath(); ctx.moveTo(knee[0], knee[1]); ctx.lineTo(foot[0], foot[1]); ctx.stroke();
+    ctx.fillRect(630, BY(25) - 8, 50, 14);
+    roundRect(470, BY(126), 64, 240, 20); ctx.fill();
+    ctx.beginPath(); ctx.arc(512, BY(136), 30, 0, 7); ctx.fill();
+    ctx.lineWidth = 22; ctx.beginPath(); ctx.moveTo(505, BY(118)); ctx.lineTo(560, BY(95)); ctx.lineTo(640, BY(92)); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// ---------- PLAN VIEW, 2.8 px per cm ----------
+const PK = 2.8, PX = cm => 162 + cm * PK, PY = cm => 640 + cm * PK;
+const STOVE = [PX(135), PY(30)], SINK = [PX(240), PY(130)], FRIDGE = [PX(190), PY(260)];
+function drawPlan(t, a) {
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a;
+  // floor tiles 60 x 60
+  rect(PX(0), PY(0), PX(270), PY(330), '#B9BDBF');
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;
+  for (let x = 0; x <= 270; x += 60) line(PX(x), PY(0), PX(x), PY(330));
+  for (let y = 0; y <= 330; y += 60) line(PX(0), PY(y), PX(270), PY(y));
+  // walls
+  ctx.fillStyle = '#4A544F';
+  ctx.fillRect(PX(0) - 18, PY(0) - 18, PX(270) - PX(0) + 36, 18);
+  ctx.fillRect(PX(0) - 18, PY(0) - 18, 18, PY(330) - PY(0) + 18);
+  ctx.fillRect(PX(270), PY(0) - 18, 18, PY(330) - PY(0) + 18);
+  // back run, right leg, peninsula
+  const cab = (x0, y0, x1, y1) => { rect(PX(x0), PY(y0), PX(x1), PY(y1), C.top); ctx.strokeStyle = C.topEdge; ctx.lineWidth = 3; ctx.strokeRect(PX(x0) + 1.5, PY(y0) + 1.5, PX(x1) - PX(x0) - 3, PY(y1) - PY(y0) - 3); };
+  cab(0, 0, 270, 60); cab(210, 60, 270, 210);
+  rect(PX(0), PY(60), PX(90), PY(165), C.sageDark); ctx.strokeStyle = C.sageDeep; ctx.strokeRect(PX(0) + 1.5, PY(60) + 1.5, PX(90) - PX(0) - 3, PY(165) - PY(60) - 3);
+  // stools
+  [25, 65].forEach(x => { ctx.fillStyle = C.black; ctx.beginPath(); ctx.arc(PX(x), PY(185), 18, 0, 7); ctx.fill(); });
+  // stove and sink
+  rect(PX(100), PY(8), PX(170), PY(52), C.black);
+  ctx.strokeStyle = '#6B7177'; ctx.lineWidth = 3; [[118, 30], [152, 30]].forEach(([x, y]) => { ctx.beginPath(); ctx.arc(PX(x), PY(y), 18, 0, 7); ctx.stroke(); });
+  rect(PX(218), PY(100), PX(262), PY(160), '#9EA6AB');
+  rect(PX(224), PY(106), PX(256), PY(154), '#D6DCDF');
+  // fridge with ventilation gap and door swing
+  rect(PX(192), PY(215), PX(268), PY(305), C.fridge);
+  ctx.save(); ctx.setLineDash([10, 8]); ctx.strokeStyle = 'rgba(30,42,56,0.45)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(PX(192), PY(305), 90 * PK * 0.5, -Math.PI / 2 - 1.3, -Math.PI / 2 + 0.0, false); ctx.stroke();
+  ctx.restore();
+  // labels
+  ctx.fillStyle = '#FFFFFF'; ctx.font = `700 24px ${FONT}`; ctx.textAlign = 'center';
+  ctx.fillText('Stove', STOVE[0], PY(52) + 30); ctx.fillText('Fridge', PX(230), PY(262));
+  ctx.fillStyle = C.ink; ctx.fillText('Sink', PX(240), PY(95)); ctx.fillText('Bar', PX(45), PY(118));
+  ctx.textAlign = 'left';
+  // walking figure (step 6)
+  const w = clamp(Math.min((t - 61) / 0.4, (67.2 - t) / 0.4));
+  if (w > 0) {
+    const u = (t - 61) / 6.2;
+    const y = PY(320) - Math.sin(u * Math.PI) * (PY(320) - PY(85));
+    const x = PX(150) + Math.sin(t * 9) * 3;
+    ctx.globalAlpha = a * w;
+    ctx.fillStyle = C.person; ctx.beginPath(); ctx.ellipse(x, y, 32, 20, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#7F93AE'; ctx.beginPath(); ctx.arc(x, y, 13, 0, 7); ctx.fill();
+    ctx.globalAlpha = a;
+  }
+  // work triangle (step 7)
+  const edges = [[STOVE, SINK, 69.4, '145'], [SINK, FRIDGE, 70.2, '139'], [FRIDGE, STOVE, 71.0, '236']];
+  const fadeOut = 1 - prog(t, OUTRO - 0.4, 0.4);
+  edges.forEach(([p0, p1, st, lab]) => {
+    const p = easeInOut(prog(t, st, 0.7)) * fadeOut;
+    if (p <= 0) return;
+    ctx.strokeStyle = C.accent; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    line(p0[0], p0[1], lerp(p0[0], p1[0], p), lerp(p0[1], p1[1], p));
+    if (p >= 1) {
+      const mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2;
+      ctx.font = `800 26px ${FONT}`; const tw = ctx.measureText(lab + ' cm').width + 20;
+      ctx.fillStyle = C.accent; roundRect(mx - tw / 2, my - 18, tw, 36, 10); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lab + ' cm', mx, my + 1);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    }
+  });
+  [STOVE, SINK, FRIDGE].forEach((p, i) => {
+    const s = easeBack(prog(t, 69.2 + i * 0.8, 0.4)) * fadeOut; if (s <= 0) return;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p[0], p[1], 14 * s, 0, 7); ctx.fill();
+    ctx.fillStyle = C.accent; ctx.beginPath(); ctx.arc(p[0], p[1], 8 * s, 0, 7); ctx.fill();
+  });
+  ctx.restore();
+}
+
+// ---------- annotations ----------
+function dimLabel(text, x, y) {
+  ctx.font = `800 26px ${FONT}`;
+  const w = ctx.measureText(text).width + 20;
+  ctx.fillStyle = C.accent; roundRect(x - w / 2, y - 18, w, 36, 10); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + 1);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+}
+function dimH(x0, x1, y, text, p) {
+  ctx.strokeStyle = C.dim; ctx.fillStyle = C.dim; ctx.lineWidth = 3;
+  const xe = lerp(x0, x1, p);
+  line(x0, y, xe, y); line(x0, y - 12, x0, y + 12);
+  arrowHead(x0, y, Math.PI, 14);
+  if (p >= 1) { line(x1, y - 12, x1, y + 12); arrowHead(x1, y, 0, 14); dimLabel(text, (x0 + x1) / 2, y); }
+}
+function dimV(x, y0, y1, text, p) {
+  ctx.strokeStyle = C.dim; ctx.fillStyle = C.dim; ctx.lineWidth = 3;
+  const ye = lerp(y0, y1, p);
+  line(x, y0, x, ye); line(x - 12, y0, x + 12, y0);
+  arrowHead(x, y0, y1 < y0 ? Math.PI / 2 : -Math.PI / 2, 14);
+  if (p >= 1) { line(x - 12, y1, x + 12, y1); arrowHead(x, y1, y1 < y0 ? -Math.PI / 2 : Math.PI / 2, 14); dimLabel(text, x, (y0 + y1) / 2); }
+}
+function tag(text, bx, by, ax, ay) {
+  ctx.font = `700 26px ${FONT}`;
+  const w = ctx.measureText(text).width + 28, h = 44;
+  const sx = ax < bx ? bx : ax > bx + w ? bx + w : clamp(ax, bx, bx + w);
+  const sy = ay < by ? by : ay > by + h ? by + h : by + h / 2;
+  if (ax != null) {
+    ctx.strokeStyle = C.dim; ctx.lineWidth = 3; line(sx, sy, ax, ay);
+    ctx.fillStyle = C.dim; ctx.beginPath(); ctx.arc(ax, ay, 7, 0, 7); ctx.fill();
+    ctx.fillStyle = C.accent; ctx.beginPath(); ctx.arc(ax, ay, 4, 0, 7); ctx.fill();
+  }
+  ctx.shadowColor = 'rgba(0,0,0,0.22)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+  ctx.fillStyle = '#FFFFFF'; roundRect(bx, by, w, h, 12); ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = C.ink; ctx.textBaseline = 'middle'; ctx.fillText(text, bx + 14, by + h / 2 + 1);
+  ctx.textBaseline = 'alphabetic';
+}
+
+// step 1: worktop height
+dimA(0, 7.0, 'dimV', [EX(262), EY(0), EY(85), '85–90 cm']);
+dimA(0, 9.0, 'tag', ['Toe kick 10 cm', 120, 1680, EX(30), EY(5)]);
+dimA(0, 11.0, 'tag', ['About 15 cm below the elbow', 330, 1250, 905, EY(101)]);
+// step 2: depth
+dimA(1, 17.5, 'dimH', [SX(60), WALLX, SY(85) - 50, '60 cm']);
+dimA(1, 19.5, 'tag', ['Worktop 2–4 cm thick', 600, 1150, SX(40), SY(84)]);
+dimA(1, 21.5, 'tag', ['Toe kick set 7 cm back', 320, 1690, SX(55), SY(5)]);
+// step 3: backsplash & hood
+dimA(2, 28.0, 'dimV', [EX(240), EY(85), EY(155), '60–70 cm']);
+dimA(2, 30.5, 'dimV', [EX(80), EY(87), EY(153), '65–75 cm']);
+dimA(2, 33.0, 'dimH', [EX(180), EX(220), EY(97), '40 cm']);
+dimA(2, 33.0, 'tag', ['Landing space', 700, 1290, EX(200), EY(97)]);
+// step 4: wall cabinets
+dimA(3, 38.5, 'dimH', [SX(35), WALLX, SY(240) - 40, '30–35 cm']);
+dimA(3, 40.0, 'dimV', [SX(35) - 40, SY(155), SY(225), '70–80 cm']);
+dimA(3, 42.0, 'tag', ['LED strip under the cabinet', 130, 980, SX(30), SY(155)]);
+dimA(3, 44.2, 'dimV', [960, SY(0), SY(225), '≈ 225 cm']);
+// step 5: bar
+dimA(4, 49.6, 'dimV', [960, BY(0), BY(90), '90 cm']);
+dimA(4, 51.0, 'dimH', [560, 680, BY(90) - 80, '25–30 cm']);
+dimA(4, 52.5, 'dimV', [380, BY(0), BY(65), '65 cm']);
+dimA(4, 54.5, 'tag', ['105 cm bar → 75 cm stools', 120, 1000, null, null]);
+// step 6: aisle
+dimA(5, 59.5, 'dimH', [PX(90), PX(210), PY(112), '100–120 cm']);
+dimA(5, 62.5, 'tag', ['Room for two people to pass', 300, 1610, PX(150), PY(240)]);
+// step 7: triangle
+dimA(6, 72.4, 'tag', ['Total 520 cm  ✓  (400–790 cm)', 210, 1610, null, null]);
+dimA(6, 74.0, 'tag', ['5–10 cm air gap', 600, 1470, PX(268) + 2, PY(300)]);
+dimA(6, 75.5, 'dimH', [PX(170), PX(210), PY(30), '40 cm']);
+
+ANN.forEach(n => sfx(n.kind === 'tag' ? 'pop' : 'tape', n.t, n.kind === 'tag' ? { vol: 0.28, pitch: 1.3 } : { vol: 0.4 }));
+
+function drawAnnotations(t) {
+  for (const n of ANN) {
+    const end = stepEnd(n.step);
+    const a = prog(t, n.t, 0.3) * (1 - prog(t, end - 0.4, 0.4));
+    if (a <= 0) continue;
+    ctx.save(); ctx.globalAlpha = a;
+    if (n.kind === 'dimV') { const [x, y0, y1, txt] = n.args; dimV(x, y0, y1, txt, easeOut(prog(t, n.t, 0.5))); }
+    else if (n.kind === 'dimH') { const [x0, x1, y, txt] = n.args; dimH(x0, x1, y, txt, easeOut(prog(t, n.t, 0.5))); }
+    else { const [txt, bx, by, ax, ay] = n.args; tag(txt, bx, by - (1 - easeOut(prog(t, n.t, 0.35))) * 12, ax, ay); }
+    ctx.restore();
+  }
+  // elbow guide line (step 1)
+  const e = prog(t, 10.6, 0.4) * (1 - prog(t, stepEnd(0) - 0.4, 0.4));
+  if (e > 0) {
+    ctx.save(); ctx.globalAlpha = e; ctx.strokeStyle = C.accent; ctx.lineWidth = 3; ctx.setLineDash([10, 8]);
+    line(EX(RUN) - 10, EY(101), 990, EY(101)); line(EX(RUN) - 10, EY(85), 990, EY(85));
+    ctx.restore();
+  }
+}
+
+// ---------- sound for actions ----------
+S.forEach(s => { sfx('whoosh', s - 0.1, { vol: 0.4, dur: 0.8 }); sfx('pop', s + 0.15, { vol: 0.5 }); });
+sfx('fan', 30.0, { dur: 6.0, vol: 0.22 });
+sfx('switch', 42.0, { vol: 0.5 });
+sfx('hum', 42.05, { dur: 1.5, vol: 0.12 });
+sfx('scoot', 47.6, { vol: 0.5 });
+for (let t = 61.3; t < 67.0; t += 0.45) sfx('step', t, { vol: 0.4 });
+[69.4, 70.2, 71.0].forEach(t => sfx('scribble', t, { vol: 0.35 }));
+sfx('chime', 72.4, { vol: 0.35, pitch: 1.3 });
+sfx('chime', 78.7, { vol: 0.5 });
+for (let i = 0; i < 5; i++) sfx('tick', 79.7 + i * 0.5, { vol: 0.45 });
+sfx('pop', 82.6, { vol: 0.35 });
+
+// ---------- UI ----------
+function panelBox(y, h) {
+  ctx.shadowColor = 'rgba(30,42,56,0.18)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 8;
+  ctx.fillStyle = 'rgba(255,255,255,0.96)'; roundRect(60, y, 960, h, 30); ctx.fill();
+  ctx.shadowColor = 'transparent';
+}
+function drawIntro(t) {
+  const a = prog(t, 0.3, 0.6) * (1 - prog(t, 4.5, 0.5));
+  if (a <= 0) return;
+  const dy = (1 - easeOut(prog(t, 0.3, 0.9))) * 30;
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(0, dy);
+  panelBox(80, 420);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = C.accent; ctx.font = `700 30px ${FONT}`; ctx.fillText('KITCHEN DESIGN GUIDE', W / 2, 170);
+  ctx.fillStyle = C.ink; ctx.font = `800 92px ${FONT}`; ctx.fillText('Ideal Kitchen Set', W / 2, 280);
+  ctx.font = `800 68px ${FONT}`; ctx.fillText('Dimensions', W / 2, 365);
+  ctx.fillStyle = C.sub; ctx.font = `500 36px ${FONT}`; ctx.fillText('Heights, depths and spacing that just work', W / 2, 445);
+  ctx.restore();
+}
+function drawStepPanel(t) {
+  STEPS.forEach((st, i) => {
+    const s = S[i], e = stepEnd(i);
+    const a = prog(t, s, 0.45) * (1 - prog(t, e - 0.35, 0.35));
+    if (a <= 0) return;
+    const dy = (1 - easeOut(prog(t, s, 0.6))) * -30;
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(0, dy);
+    panelBox(80, 420);
+    ctx.fillStyle = C.accent; ctx.beginPath(); ctx.arc(150, 170, 50, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = `800 54px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(i + 1), 150, 173);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = C.accent; ctx.font = `700 26px ${FONT}`; ctx.fillText(`STEP ${i + 1} OF ${STEPS.length}`, 225, 155);
+    ctx.fillStyle = C.ink; ctx.font = `800 58px ${FONT}`; ctx.fillText(st.title, 225, 212);
+    ctx.fillStyle = C.sub; ctx.font = `500 36px ${FONT}`;
+    wrap(st.text, 860).forEach((ln, k) => ctx.fillText(ln, 110, 300 + k * 50));
+    ctx.restore();
+  });
+}
+function drawProgress(t) {
+  const a = prog(t, 4.6, 0.5) * (1 - prog(t, OUTRO, 0.5));
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(30,42,56,0.82)'; ctx.fillRect(0, 1745, W, H - 1745);
+  const n = STEPS.length, gap = 10, segW = (960 - gap * (n - 1)) / n;
+  for (let i = 0; i < n; i++) {
+    const x = 60 + i * (segW + gap);
+    ctx.fillStyle = 'rgba(255,255,255,0.3)'; roundRect(x, 1800, segW, 12, 6); ctx.fill();
+    const p = prog(t, S[i], stepEnd(i) - S[i]);
+    if (p > 0) { ctx.fillStyle = '#FFFFFF'; roundRect(x, 1800, Math.max(12, segW * p), 12, 6); ctx.fill(); }
+    const active = t >= S[i] && t < stepEnd(i);
+    ctx.fillStyle = active ? '#FFFFFF' : 'rgba(255,255,255,0.7)';
+    ctx.font = `${active ? 800 : 600} 24px ${FONT}`; ctx.fillText(STEPS[i].short, x, 1852);
+  }
+  ctx.restore();
+}
+function drawOutro(t) {
+  const a = prog(t, OUTRO, 0.6);
+  if (a <= 0) return;
+  const dy = (1 - easeOut(a)) * -30;
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(0, dy);
+  panelBox(80, 640);
+  ctx.fillStyle = C.ink; ctx.font = `800 58px ${FONT}`; ctx.fillText('At a glance', 110, 170);
+  const items = ['Worktop 85–90 cm high, 60 cm deep', '60–70 cm up to the wall cabinets', 'Wall cabinets 30–35 cm deep',
+    'Walkways 100–120 cm wide', 'Triangle sides 120–270 cm'];
+  items.forEach((txt, i) => {
+    const p = easeBack(prog(t, OUTRO + 1.2 + i * 0.5, 0.4)); if (p <= 0) return;
+    const y = 250 + i * 64;
+    ctx.save(); ctx.globalAlpha = a * clamp(p);
+    ctx.fillStyle = '#3BA55C'; ctx.beginPath(); ctx.arc(132, y - 12, 21 * p, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 4.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(122, y - 12); ctx.lineTo(129, y - 4); ctx.lineTo(143, y - 21); ctx.stroke();
+    ctx.fillStyle = C.ink; ctx.font = `600 36px ${FONT}`; ctx.fillText(txt, 172, y);
+    ctx.restore();
+  });
+  const f = prog(t, 82.6, 0.5);
+  ctx.globalAlpha = a * f;
+  ctx.fillStyle = '#FFF4E8'; roundRect(90, 590, 900, 100, 16); ctx.fill();
+  ctx.fillStyle = C.accent; ctx.font = `700 28px ${FONT}`;
+  ctx.fillText('Typical ergonomic guidelines.', 112, 630);
+  ctx.fillText('Adjust them to your height and your room.', 112, 668);
+  ctx.restore();
+}
+function fade(t) {
+  const a = Math.max(1 - prog(t, 0, 0.5), prog(t, DURATION - 0.8, 0.8));
+  if (a > 0) { ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.fillRect(0, 0, W, H); }
+}
+function drawBg() {
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(30,42,56,0.05)'; ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 40) line(x, 0, x, H);
+  for (let y = 0; y < H; y += 40) line(0, y, W, y);
+}
+
+// ---------- frame ----------
+function draw(t) {
+  ctx.clearRect(0, 0, W, H);
+  drawBg();
+  const ea = viewAlpha('elev', t);
+  drawElevation(t, ea);
+  drawSteam(t, ea);
+  personFront(990, EY(0), 160 * EK, ea * (prog(t, 9.8, 0.5) * (1 - prog(t, stepEnd(0) - 0.4, 0.4))));
+  drawSide(t, viewAlpha('side', t));
+  drawBar(t, viewAlpha('bar', t));
+  drawPlan(t, viewAlpha('plan', t));
+  drawAnnotations(t);
+  drawIntro(t);
+  drawStepPanel(t);
+  drawProgress(t);
+  drawOutro(t);
+  fade(t);
+}
+
+window.DURATION = DURATION;
+window.SFX = SFX;
+window.draw = draw;
+window.ready = document.fonts.load(`800 40px Inter`).then(() => document.fonts.load(`500 40px Inter`)).then(() => document.fonts.load(`700 40px Inter`)).then(() => true);
+
+if (!navigator.webdriver) {
+  const start = performance.now();
+  (function loop() { draw(((performance.now() - start) / 1000) % DURATION); requestAnimationFrame(loop); })();
+} else draw(0);
+</script>
+</body>
+</html>
