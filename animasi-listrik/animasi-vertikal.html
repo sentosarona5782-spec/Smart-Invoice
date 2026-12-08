@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Instalasi Listrik &amp; Hitungan Pencahayaan — Versi Reels 9:16</title>
+<style>
+  html,body{margin:0;background:#0b1220;}
+  canvas{display:block;height:100vh;width:auto;max-height:1920px;margin:0 auto;}
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const W = 1080, H = 1920;
+
+// Linimasa sama dengan versi 16:9: [awal lama, akhir lama, durasi baru]
+const SEGMENTS = [
+  [0, 6.2, 14], [6.2, 24, 41.5], [24, 40, 21.5], [40, 56, 33.5],
+  [56, 72, 15.5], [72, 82, 16.5], [82, 89.2, 15.5], [89.2, 94, 5],
+];
+const DURATION = SEGMENTS.reduce((a, s) => a + s[2], 0);
+let REAL_T = 0, TAU = 0;
+function warp(T) {
+  let acc = 0;
+  for (const [o0, o1, n] of SEGMENTS) {
+    if (T < acc + n) return o0 + (T - acc) / n * (o1 - o0);
+    acc += n;
+  }
+  return 94;
+}
+
+// Subtitle: [detik mulai klip, [[mulai, selesai, teks], ...]] — dari waktu per kata ElevenLabs
+const SUBS = [
+  [0.8, [[0, 2.4, 'Instalasi listrik dan hitungan pencahayaan'], [2.48, 4.37, 'untuk rumah tipe 45,'], [4.56, 7.4, 'dengan daya 2.200 VA.'], [7.68, 10.16, 'Acuannya PUIL 2011'], [10.48, 12.72, 'dan SNI pencahayaan.']]],
+  [14.8, [[0, 2.48, 'Listrik masuk dari sambungan rumah PLN'], [2.64, 4.28, 'ke kWh meter.'], [4.56, 8.0, 'Di sini ada MCB pembatas 10 A,'], [8.08, 11.92, 'hasil dari 2.200 dibagi 220 volt.'], [12.0, 14.96, 'Dari kWh meter, kabel masuk ke panel.'], [15.36, 17.76, 'Pasang RCCB 30 mA'], [17.84, 19.76, 'sebagai pengaman arus bocor,'], [19.84, 21.84, 'lalu bagi beban menjadi tiga grup.'], [22.24, 24.8, 'Grup lampu: MCB 6 A'], [24.96, 28.21, 'dan kabel NYM 3×1,5.'], [28.4, 30.24, 'Grup stop kontak dan grup AC:'], [30.4, 35.72, 'MCB 10 A dan kabel NYM 3×2,5.'], [36.0, 37.44, 'Jangan lupa pentanahan,'], [37.52, 39.52, 'tahanannya maksimal 5 ohm.']]],
+  [56.3, [[0, 2.24, 'Warna kabel: fasa coklat,'], [2.32, 5.12, 'netral biru, pentanahan hijau-kuning.'], [5.6, 7.76, 'Saklar selalu memutus kawat fasa,'], [7.8, 8.72, 'bukan netral.'], [9.12, 12.24, 'Saat saklar mati, fitting lampu tidak bertegangan'], [12.32, 13.92, 'dan aman saat ganti lampu.'], [14.48, 16.88, 'Kawat pentanahan ke badan lampu logam'], [16.96, 19.76, 'dan stop kontak, jangan pernah ke netral.']]],
+  [77.8, [[0, 1.68, 'Untuk menghitung jumlah lampu,'], [1.76, 2.96, 'pakai metode lumen.'], [3.44, 5.6, 'N = E × A,'], [5.64, 10.24, 'dibagi lumen lampu × UF × MF.'], [10.72, 13.36, 'Contoh: ruang tamu 3 × 3 m,'], [13.4, 15.68, 'target 150 lux.'], [15.92, 19.47, 'Lumen dibutuhkan 3.375.'], [19.68, 22.24, 'Dibagi 1.200 lumen per lampu,'], [22.44, 24.88, 'hasilnya 2,8 → dibulatkan'], [24.96, 27.6, 'menjadi 3 titik lampu 12 watt.'], [27.84, 30.64, 'E aktual 160 lux,'], [30.68, 32.0, 'sudah memenuhi target.']]],
+  [111.3, [[0, 1.44, 'Dengan cara yang sama,'], [1.56, 5.12, 'rumah tipe 45 butuh 20 titik lampu,'], [5.2, 8.24, 'total 279 watt.'], [8.32, 11.44, 'Arus grup lampu hanya 1,27 A,'], [11.6, 13.52, 'aman untuk MCB 6 A.']]],
+  [126.8, [[0, 0.96, 'Untuk penempatan,'], [1.36, 4.0, 'bagi ruangan menjadi kotak sama besar,'], [4.04, 6.48, 'lalu pasang lampu di tengah setiap kotak.'], [7.04, 8.16, 'Jarak lampu ke dinding'], [8.24, 10.16, 'setengah jarak antar lampu.'], [10.64, 12.48, 'Saklar dipasang dekat pintu,'], [12.52, 15.2, 'kira-kira setinggi 150 cm.']]],
+  [143.3, [[0, 1.36, 'Sebelum dinyalakan,'], [1.44, 3.6, 'uji tahanan isolasi dengan megger,'], [3.84, 5.52, 'minimal 1 MΩ.'], [5.6, 7.28, 'Ukur tahanan pentanahan,'], [7.36, 10.16, 'tekan tombol tes pada RCCB,'], [10.24, 11.52, 'periksa polaritas,'], [11.56, 14.0, 'lalu urus Sertifikat Laik Operasi.']]],
+  [159.2, [[0, 2.96, 'Aman, terang, dan hemat energi.']]],
+];
+
+const C = {
+  bg: '#0b1220', panel: '#121c2f', panel2: '#18243b', line: '#2a3a57',
+  text: '#e8eef8', muted: '#93a3bd', amber: '#ffb020', amberSoft: 'rgba(255,176,32,0.18)',
+  phase: '#a0522d', neutral: '#2f7de1', pe: '#3fbf5f', peY: '#f2d230',
+  green: '#3fbf7f', cyan: '#38c6e8'
+};
+const F = 'Inter, "DejaVu Sans", sans-serif';
+
+// ---------- helpers ----------
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const ease = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const prog = (t, s, d) => ease((t - s) / d);
+const lin = (t, s, d) => clamp((t - s) / d);
+function txt(s, x, y, o = {}) {
+  ctx.save();
+  ctx.globalAlpha *= (o.a ?? 1);
+  ctx.fillStyle = o.c || C.text;
+  ctx.font = `${o.w || 500} ${o.s || 32}px ${F}`;
+  ctx.textAlign = o.al || 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(s, x, y);
+  ctx.restore();
+}
+function rr(x, y, w, h, r, fill, stroke, lw = 2) {
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+}
+function withAlpha(a, fn) { ctx.save(); ctx.globalAlpha *= clamp(a); fn(); ctx.restore(); }
+function slideIn(a, dy, fn) { ctx.save(); ctx.globalAlpha *= clamp(a); ctx.translate(0, (1 - a) * dy); fn(); ctx.restore(); }
+function pathLen(p) { let L = 0; for (let i = 1; i < p.length; i++) L += Math.hypot(p[i][0] - p[i-1][0], p[i][1] - p[i-1][1]); return L; }
+function pointAt(p, d) {
+  for (let i = 1; i < p.length; i++) {
+    const seg = Math.hypot(p[i][0] - p[i-1][0], p[i][1] - p[i-1][1]);
+    if (d <= seg) { const k = d / seg; return [p[i-1][0] + (p[i][0] - p[i-1][0]) * k, p[i-1][1] + (p[i][1] - p[i-1][1]) * k]; }
+    d -= seg;
+  }
+  return p[p.length - 1];
+}
+function drawPath(pts, p, color, lw = 6, dash) {
+  if (p <= 0) return;
+  const L = pathLen(pts) * clamp(p);
+  ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (dash) ctx.setLineDash(dash);
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+  let acc = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const seg = Math.hypot(pts[i][0] - pts[i-1][0], pts[i][1] - pts[i-1][1]);
+    if (acc + seg >= L) { const q = pointAt(pts, L); ctx.lineTo(q[0], q[1]); break; }
+    ctx.lineTo(pts[i][0], pts[i][1]); acc += seg;
+  }
+  ctx.stroke(); ctx.restore();
+}
+function flowDots(pts, t, color, speed = 150, gap = 55, r = 6) {
+  t = REAL_T + (t - TAU);
+  const L = pathLen(pts), off = (t * speed) % gap;
+  ctx.save(); ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 14;
+  for (let d = off; d < L; d += gap) { const p = pointAt(pts, d); ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+}
+function header(t, s0, num, title, sub) {
+  slideIn(prog(t, s0, 0.8), -20, () => {
+    rr(60, 150, 76, 76, 18, C.amber);
+    txt(num, 98, 205, { s: 42, w: 800, c: C.bg, al: 'center' });
+    txt(title, 160, 205, { s: 50, w: 800 });
+    txt(sub, 62, 272, { s: 28, c: C.muted });
+  });
+}
+function bulb(x, y, r, on) {
+  ctx.save();
+  if (on > 0) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4.5);
+    g.addColorStop(0, `rgba(255,200,80,${0.55 * on})`); g.addColorStop(1, 'rgba(255,200,80,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 4.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = on > 0.5 ? '#ffd36a' : '#3a465e';
+  ctx.strokeStyle = on > 0.5 ? '#fff1c4' : '#5d6c88'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#5d6c88'; ctx.fillRect(x - r * 0.45, y + r * 0.85, r * 0.9, r * 0.55);
+  ctx.restore();
+}
+function bgGrid() {
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(255,255,255,0.035)'; ctx.lineWidth = 1;
+  for (let x = 0; x <= W; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y <= H; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+}
+function wrap(str, maxW, font) {
+  ctx.font = font; const words = str.split(' '), lines = []; let cur = '';
+  for (const w of words) { const nx = cur ? cur + ' ' + w : w; if (ctx.measureText(nx).width > maxW && cur) { lines.push(cur); cur = w; } else cur = nx; }
+  if (cur) lines.push(cur); return lines;
+}
+function subtitles(T) {
+  for (const [st, list] of SUBS) for (const [a, b, s] of list) {
+    const t0 = st + a, t1 = st + b + 0.25;
+    if (T >= t0 - 0.1 && T <= t1) {
+      const al = Math.min(clamp((T - t0 + 0.1) / 0.15), clamp((t1 - T) / 0.15));
+      const font = `750 46px ${F}`;
+      const lines = wrap(s, 900, font);
+      ctx.font = font;
+      const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 64, h = lines.length * 60 + 36;
+      withAlpha(al, () => {
+        rr(W / 2 - w / 2, 1420 - h / 2, w, h, 24, 'rgba(8,12,22,0.88)', C.amber, 3);
+        lines.forEach((l, i) => txt(l, W / 2, 1420 - h / 2 + 18 + 46 + i * 60, { s: 46, w: 750, al: 'center' }));
+      });
+      return;
+    }
+  }
+}
+
+// ---------- data ----------
+const UF = 0.5, MF = 0.8;
+const ROOMS = [
+  ['Teras', 2, 3, 60, 9, 900], ['Carport', 3, 5, 60, 9, 900], ['Ruang Tamu', 3, 3, 150, 12, 1200],
+  ['R. Keluarga + Makan', 3, 4, 200, 18, 1800], ['Kamar Tidur Utama', 3, 3, 150, 12, 1200],
+  ['Kamar Tidur 2', 2.5, 3, 150, 15, 1500], ['Dapur', 2, 3, 250, 15, 1500], ['Kamar Mandi', 1.5, 2, 250, 24, 2400],
+].map(([n, p, l, E, w, f]) => {
+  const A = p * l, lm = E * A / (UF * MF), N = Math.ceil(lm / f - 1e-9);
+  return { n, p, l, A, E, w, f, lm, N, Ea: N * f * UF * MF / A, P: N * w };
+});
+const fmt = (v, d = 0) => v.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+const fm = v => fmt(v, v % 1 ? 1 : 0);
+
+// ---------- scenes ----------
+function sceneTitle(t) {
+  const out = 1 - prog(t, 5.2, 0.8);
+  withAlpha(out, () => {
+    const pts = [[0, 1200], [300, 1200], [380, 1120], [700, 1120], [780, 1200], [W, 1200]];
+    drawPath(pts, lin(t, 0, 2.2), C.amber, 5);
+    if (t > 0.3) flowDots(pts, t, '#ffe08a', 220, 80, 5);
+    slideIn(prog(t, 0.2, 1.2), 30, () => {
+      txt('INSTALASI', W / 2, 560, { s: 120, w: 800, al: 'center' });
+      txt('LISTRIK', W / 2, 690, { s: 120, w: 800, al: 'center' });
+      txt('& HITUNGAN', W / 2, 820, { s: 92, w: 800, al: 'center', c: C.amber });
+      txt('PENCAHAYAAN', W / 2, 925, { s: 92, w: 800, al: 'center', c: C.amber });
+    });
+    slideIn(prog(t, 1.2, 1), 20, () => {
+      txt('Panduan teknis untuk tukang & teknisi', W / 2, 1010, { s: 36, c: C.muted, al: 'center' });
+      txt('Contoh rumah tipe 45 • daya 2.200 VA', W / 2, 1060, { s: 36, c: C.muted, al: 'center' });
+    });
+    slideIn(prog(t, 2, 1), 20, () => {
+      txt('Acuan: PUIL 2011 • SNI 03-6197-2011', W / 2, 1290, { s: 30, c: C.muted, al: 'center' });
+    });
+  });
+}
+
+function sceneFlow(t) {
+  const s = 6;
+  header(t, s, '1', 'Alur Daya PLN → Beban', '1 fasa 220 V • 2.200 VA → 2.200 / 220 = MCB 10 A');
+  const cx = 450, cw = 700, ch = 130, x0 = 100;
+  const nodes = [
+    { y: 340, label: 'SR PLN', spec: 'Sambungan rumah, kabel twisted', t0: s + 0.8, icon: 0 },
+    { y: 520, label: 'kWh Meter (APP)', spec: 'MCB pembatas 10 A', t0: s + 1.6, icon: 1 },
+    { y: 700, label: 'Panel (PHB)', spec: 'RCCB 25 A / 30 mA', t0: s + 2.6, icon: 2 },
+  ];
+  for (let i = 0; i < 2; i++) {
+    const pts = [[cx, nodes[i].y + ch], [cx, nodes[i + 1].y]];
+    drawPath(pts, prog(t, nodes[i + 1].t0 - 0.5, 0.6), C.amber, 7);
+    if (t > s + 7) flowDots(pts, t, '#ffe08a', 100, 25);
+  }
+  nodes.forEach(n => slideIn(prog(t, n.t0, 0.6), 30, () => {
+    rr(x0, n.y, cw, ch, 20, C.panel, n.icon === 2 ? C.amber : C.line, 3);
+    const ix = x0 + 75, iy = n.y + ch / 2;
+    ctx.save(); ctx.strokeStyle = C.amber; ctx.lineWidth = 4;
+    if (n.icon === 0) { ctx.beginPath(); ctx.moveTo(ix, iy + 40); ctx.lineTo(ix, iy - 40); ctx.moveTo(ix - 28, iy - 28); ctx.lineTo(ix + 28, iy - 28); ctx.moveTo(ix - 20, iy - 10); ctx.lineTo(ix + 20, iy - 10); ctx.stroke(); }
+    else if (n.icon === 1) { rr(ix - 34, iy - 42, 68, 84, 8, null, C.amber, 4); rr(ix - 22, iy - 30, 44, 18, 3, C.amberSoft, C.amber, 2); txt('kWh', ix, iy + 26, { s: 18, w: 700, c: C.amber, al: 'center' }); }
+    else { rr(ix - 45, iy - 40, 90, 80, 8, null, C.amber, 4); for (let k = 0; k < 4; k++) rr(ix - 36 + k * 19, iy - 22, 13, 40, 2, k === 0 ? C.amber : C.amberSoft, C.amber, 2); }
+    ctx.restore();
+    txt(n.label, x0 + 150, n.y + 58, { s: 36, w: 750 });
+    txt(n.spec, x0 + 150, n.y + 100, { s: 27, c: C.muted });
+  }));
+  // grounding to the right of panel
+  const ga = prog(t, s + 3.4, 0.6);
+  drawPath([[x0 + cw, 765], [930, 765], [930, 805]], ga, C.pe, 6, [14, 10]);
+  withAlpha(ga, () => {
+    ctx.strokeStyle = C.pe; ctx.lineWidth = 5;
+    [[56, 807], [38, 823], [20, 839]].forEach(([w, yy]) => { ctx.beginPath(); ctx.moveTo(930 - w / 2, yy); ctx.lineTo(930 + w / 2, yy); ctx.stroke(); });
+    txt('Arde ≤ 5 Ω', 930, 884, { s: 26, w: 750, c: C.pe, al: 'center' });
+  });
+  // branches with bus on the left
+  const br = [
+    { y: 990, label: 'Grup 1 – Lampu', spec: 'MCB 6 A • NYM 3×1,5 mm²', col: C.amber, t0: s + 4.2 },
+    { y: 1130, label: 'Grup 2 – Stop kontak', spec: 'MCB 10 A • NYM 3×2,5 mm²', col: C.cyan, t0: s + 4.9 },
+    { y: 1270, label: 'Grup 3 – AC / Pompa', spec: 'MCB 10 A • NYM 3×2,5 mm²', col: C.green, t0: s + 5.6 },
+  ];
+  const bus = [[x0, 765], [64, 765]];
+  drawPath(bus, prog(t, s + 3.6, 0.4), C.amber, 7);
+  br.forEach(b => {
+    const pts = [[64, 765], [64, b.y], [130, b.y]];
+    drawPath(pts, prog(t, b.t0 - 0.3, 0.6), b.col, 6);
+    if (t > s + 7) flowDots(pts, t + b.y, b.col, 130, 50, 5);
+    slideIn(prog(t, b.t0, 0.6), 20, () => {
+      rr(130, b.y - 58, 880, 116, 18, C.panel, b.col, 3);
+      txt(b.label, 165, b.y - 10, { s: 36, w: 750, c: b.col });
+      txt(b.spec, 165, b.y + 34, { s: 30 });
+    });
+  });
+}
+
+function sceneCable(t) {
+  const s = 24;
+  header(t, s, '2', 'Warna Kabel & Saklar', 'PUIL 2011 • saklar selalu memutus kawat FASA');
+  const items = [['L', 'Fasa', 'Coklat (atau hitam / abu-abu)', C.phase], ['N', 'Netral', 'Biru', C.neutral], ['PE', 'Pentanahan', 'Hijau-kuning', 'pe']];
+  items.forEach((it, i) => {
+    const y = 375 + i * 96;
+    slideIn(prog(t, s + 0.8 + i * 0.5, 0.6), 20, () => {
+      rr(60, y - 42, 960, 84, 16, C.panel, C.line, 2);
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 16;
+      if (it[3] === 'pe') {
+        ctx.strokeStyle = C.pe; ctx.beginPath(); ctx.moveTo(100, y); ctx.lineTo(250, y); ctx.stroke();
+        ctx.strokeStyle = C.peY; ctx.setLineDash([14, 18]); ctx.beginPath(); ctx.moveTo(100, y); ctx.lineTo(250, y); ctx.stroke();
+      } else { ctx.strokeStyle = it[3]; ctx.beginPath(); ctx.moveTo(100, y); ctx.lineTo(250, y); ctx.stroke(); }
+      ctx.restore();
+      txt(`${it[0]}  ${it[1]}`, 285, y - 2, { s: 32, w: 750 });
+      txt(it[2], 285, y + 30, { s: 24, c: C.muted });
+    });
+  });
+  // circuit
+  const on = (t > s + 6 && t < s + 9.5) || t > s + 11.5 ? 1 : 0;
+  slideIn(prog(t, s + 1.2, 0.8), 30, () => { rr(60, 640, 960, 470, 22, C.panel, C.line, 2); txt('Rangkaian saklar tunggal', 100, 700, { s: 32, w: 750 }); });
+  const L = [[120, 790], [440, 790]], L2 = [[580, 790], [860, 790], [860, 860]];
+  const N = [[120, 1030], [860, 1030], [860, 945]];
+  const PE = [[120, 1075], [960, 1075], [960, 900], [910, 900]];
+  const dp = prog(t, s + 2, 1.4);
+  drawPath(L, dp, C.phase, 8); drawPath(L2, dp, C.phase, 8); drawPath(N, dp, C.neutral, 8); drawPath(PE, dp, C.pe, 6, [12, 10]);
+  withAlpha(dp, () => {
+    txt('L', 88, 800, { s: 28, w: 800, c: C.phase });
+    txt('N', 86, 1040, { s: 28, w: 800, c: C.neutral });
+    txt('PE', 76, 1085, { s: 22, w: 800, c: C.pe });
+    ctx.save(); ctx.strokeStyle = C.text; ctx.fillStyle = C.text; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(440, 790, 9, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(580, 790, 9, 0, 7); ctx.fill();
+    const ang = on ? 0 : -0.55;
+    ctx.beginPath(); ctx.moveTo(440, 790); ctx.lineTo(440 + 140 * Math.cos(ang), 790 + 140 * Math.sin(ang)); ctx.stroke();
+    ctx.restore();
+    txt(on ? 'Saklar ON' : 'Saklar OFF', 510, 860, { s: 30, w: 750, c: on ? C.amber : C.muted, al: 'center' });
+    bulb(860, 900, 44, on);
+    txt('Lampu', 790, 912, { s: 28, c: C.muted, al: 'right' });
+  });
+  if (on && t > s + 3.4) { flowDots(L, t, '#ffd0a0', 140, 45, 5); flowDots(L2, t, '#ffd0a0', 140, 45, 5); flowDots(N.slice().reverse(), t, '#9cc4ff', 140, 45, 5); }
+  slideIn(prog(t, s + 2.6, 0.6), 20, () => {
+    rr(60, 1130, 960, 200, 16, C.panel, C.line, 2);
+    txt('Ketentuan pemasangan (praktik umum)', 95, 1180, { s: 28, w: 750, c: C.amber });
+    txt('• Saklar ± 150 cm', 95, 1228, { s: 26 }); txt('• Stop kontak ± 30 cm', 545, 1228, { s: 26 });
+    txt('• Kabel dalam conduit', 95, 1272, { s: 26 }); txt('• Sambungan di T-dos', 545, 1272, { s: 26 });
+    txt('• Maks. ± 10 titik lampu per grup MCB 6 A', 95, 1316, { s: 26 });
+  });
+}
+
+function sceneFormula(t) {
+  const s = 40;
+  header(t, s, '3', 'Metode Lumen', 'Target lux mengikuti SNI 03-6197-2011');
+  slideIn(prog(t, s + 0.8, 0.8), 30, () => {
+    rr(60, 330, 960, 280, 24, C.panel, C.amber, 3);
+    txt('N =', 110, 500, { s: 84, w: 800, c: C.amber });
+    txt('E × A', 640, 445, { s: 76, w: 750, al: 'center' });
+    ctx.fillStyle = C.text; ctx.fillRect(380, 475, 520, 5);
+    txt('Φ × UF × MF', 640, 560, { s: 76, w: 750, al: 'center' });
+  });
+  const legend = [['N', 'jumlah titik lampu (bulatkan ke atas)'], ['E', 'kuat penerangan target (lux)'], ['A', 'luas ruangan (m²)'], ['Φ', 'lumen per lampu (LED ± 100 lm/W)'], ['UF', 'faktor utilisasi ≈ 0,5'], ['MF', 'faktor perawatan ≈ 0,8']];
+  legend.forEach((l, i) => slideIn(prog(t, s + 1.6 + i * 0.3, 0.5), 15, () => {
+    txt(l[0], 80, 680 + i * 50, { s: 32, w: 800, c: C.amber });
+    txt(l[1], 170, 680 + i * 50, { s: 30 });
+  }));
+  const ex = ROOMS[2];
+  slideIn(prog(t, s + 3.6, 0.6), 20, () => rr(60, 990, 960, 345, 24, C.panel2, C.line, 2));
+  const steps = [
+    [`Contoh: ${ex.n} 3 × 3 m (A = 9 m²)`, s + 4, C.muted, 30, 600],
+    [`E = ${ex.E} lux • LED ${ex.w} W (${fmt(ex.f)} lm)`, s + 4.4, C.muted, 30, 600],
+    [`Lumen = 150 × 9 / (0,5 × 0,8) = ${fmt(ex.lm)} lm`, s + 6.5, C.text, 34, 700],
+    [`N = ${fmt(ex.lm)} / ${fmt(ex.f)} = ${fmt(ex.lm / ex.f, 2)} → ${ex.N} titik`, s + 9, C.text, 34, 700],
+    [`E aktual = ${fmt(ex.Ea)} lux ✓ (≥ ${ex.E} lux)`, s + 11.5, C.green, 36, 800],
+  ];
+  steps.forEach(([str, t0, c, sz, w], i) => slideIn(prog(t, t0, 0.7), 15, () => txt(str, 100, 1050 + i * 62, { s: sz, w, c })));
+}
+
+function sceneTable(t) {
+  const s = 56;
+  header(t, s, '4', 'Kebutuhan Lampu Tipe 45', 'UF 0,5 • MF 0,8 • LED ± 100 lm/W • dibulatkan ke atas');
+  ROOMS.forEach((r, i) => {
+    const y = 320 + i * 106;
+    slideIn(prog(t, s + 1.2 + i * 0.55, 0.5), 15, () => {
+      rr(60, y, 960, 94, 14, i % 2 ? C.panel : C.panel2);
+      txt(r.n, 90, y + 42, { s: 32, w: 750 });
+      txt(`${fm(r.p)} × ${fm(r.l)} m • ${fm(r.A)} m² • ${r.E} lux • ${fmt(r.lm)} lm`, 90, y + 78, { s: 23, c: C.muted });
+      txt(`${r.N} × ${r.w} W`, 990, y + 48, { s: 40, w: 800, c: C.amber, al: 'right' });
+      txt(`E ${fmt(r.Ea)} lux`, 990, y + 80, { s: 22, w: 600, c: C.green, al: 'right' });
+    });
+  });
+  const totN = ROOMS.reduce((a, r) => a + r.N, 0), totP = ROOMS.reduce((a, r) => a + r.P, 0), totA = ROOMS.reduce((a, r) => a + r.A, 0);
+  slideIn(prog(t, s + 6.4, 0.7), 20, () => {
+    rr(60, 1180, 960, 150, 18, 'rgba(255,176,32,0.12)', C.amber, 3);
+    txt(`Total ${totN} titik • ${totP} W • ${fmt(totP / totA, 1)} W/m²`, 95, 1240, { s: 38, w: 800 });
+    txt(`Arus = ${totP} / 220 = ${fmt(totP / 220, 2)} A < MCB 6 A ✓`, 95, 1295, { s: 30, c: C.green });
+  });
+}
+
+function scenePlacement(t) {
+  const s = 72;
+  header(t, s, '5', 'Penempatan Titik Lampu', `R. Keluarga 3 × 4 m • ${ROOMS[3].N} × ${ROOMS[3].w} W • plafon 3 m`);
+  const sc = 140, rw = 3 * sc, rl = 4 * sc, ox = (W - rw) / 2, oy = 370;
+  slideIn(prog(t, s + 0.6, 0.7), 20, () => {
+    ctx.fillStyle = '#1d2a44'; ctx.fillRect(ox, oy, rw, rl);
+    ctx.strokeStyle = C.text; ctx.lineWidth = 8; ctx.strokeRect(ox, oy, rw, rl);
+    txt('3 m', ox + rw / 2, oy - 22, { s: 28, c: C.muted, al: 'center' });
+    ctx.save(); ctx.translate(ox - 30, oy + rl / 2); ctx.rotate(-Math.PI / 2); txt('4 m', 0, 0, { s: 28, c: C.muted, al: 'center' }); ctx.restore();
+  });
+  [[0.75, 1], [2.25, 1], [0.75, 3], [2.25, 3]].forEach((p, i) => {
+    const a = prog(t, s + 1.8 + i * 0.4, 0.6), x = ox + p[0] * sc, y = oy + p[1] * sc;
+    ctx.save(); ctx.beginPath(); ctx.rect(ox, oy, rw, rl); ctx.clip();
+    if (a > 0) { const g = ctx.createRadialGradient(x, y, 0, x, y, 240); g.addColorStop(0, `rgba(255,200,80,${0.45 * a})`); g.addColorStop(1, 'rgba(255,200,80,0)'); ctx.fillStyle = g; ctx.fillRect(ox, oy, rw, rl); }
+    ctx.restore();
+    withAlpha(a, () => bulb(x, y, 17, 1));
+  });
+  withAlpha(prog(t, s + 3.8, 0.7), () => {
+    ctx.save(); ctx.strokeStyle = C.cyan; ctx.lineWidth = 3; ctx.setLineDash([10, 8]);
+    const y1 = oy + sc - 40, x1 = ox + rw + 40;
+    ctx.beginPath(); ctx.moveTo(ox, y1); ctx.lineTo(ox + 2.25 * sc, y1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x1, oy); ctx.lineTo(x1, oy + 3 * sc); ctx.stroke();
+    ctx.restore();
+    txt('0,75', ox + 0.375 * sc, y1 - 12, { s: 24, w: 700, c: C.cyan, al: 'center' });
+    txt('1,5 m', ox + 1.5 * sc, y1 - 12, { s: 24, w: 700, c: C.cyan, al: 'center' });
+    txt('1 m', x1 + 12, oy + 0.5 * sc + 8, { s: 24, w: 700, c: C.cyan });
+    txt('2 m', x1 + 12, oy + 2 * sc + 8, { s: 24, w: 700, c: C.cyan });
+  });
+  const rules = [
+    ['Jarak antar lampu (S)', 'S ≤ 1–1,5 × H • H = 3 − 0,75 = 2,25 m'],
+    ['Lampu ke dinding', '½ × S (contoh: 0,75 m dan 1 m)'],
+    ['Saklar', 'Dekat pintu, sisi gagang pintu, ± 150 cm'],
+  ];
+  rules.forEach((r, i) => slideIn(prog(t, s + 2.4 + i * 0.8, 0.6), 15, () => {
+    const y = 980 + i * 120;
+    rr(60, y, 960, 106, 16, C.panel, C.line, 2);
+    txt(r[0], 95, y + 44, { s: 32, w: 750, c: C.amber });
+    txt(r[1], 95, y + 86, { s: 28 });
+  }));
+}
+
+function sceneSafety(t) {
+  const s = 82;
+  withAlpha(1 - prog(t, 88.6, 0.6), () => {
+    header(t, s, '6', 'Uji Sebelum Dinyalakan', 'Checklist teknisi sebelum serah terima');
+    const items = [
+      ['Matikan MCB, cek tegangan nol', 'Pakai tespen / multimeter'],
+      ['Uji isolasi dengan megger 500 V', 'Minimal 1 MΩ antar penghantar & ke tanah'],
+      ['Ukur tahanan pentanahan', 'Target ≤ 5 Ω (earth tester)'],
+      ['Tekan tombol TEST pada RCCB', 'Harus langsung trip'],
+      ['Cek polaritas & kawat PE', 'Fasa lewat saklar, PE tersambung'],
+      ['Urus SLO', 'Sertifikat Laik Operasi — wajib untuk PLN'],
+    ];
+    items.forEach((it, i) => {
+      const y = 330 + i * 168;
+      slideIn(prog(t, s + 0.8 + i * 0.6, 0.5), 15, () => {
+        rr(60, y, 960, 148, 18, C.panel, C.line, 2);
+        const chk = prog(t, s + 1.2 + i * 0.6, 0.4), cy = y + 74;
+        rr(90, cy - 32, 64, 64, 14, chk > 0.5 ? C.green : null, C.green, 3);
+        if (chk > 0) drawPath([[104, cy], [118, cy + 16], [142, cy - 14]], chk, C.bg, 7);
+        txt(it[0], 185, y + 64, { s: 36, w: 750 });
+        txt(it[1], 185, y + 110, { s: 27, c: C.muted });
+      });
+    });
+  });
+  const e = prog(t, 89.2, 0.9);
+  withAlpha(e, () => {
+    bulb(W / 2, 560, 80, e);
+    txt('Aman, terang,', W / 2, 880, { s: 88, w: 800, al: 'center' });
+    txt('hemat energi.', W / 2, 985, { s: 88, w: 800, al: 'center', c: C.amber });
+    txt('Instalasi oleh instalatir bersertifikat', W / 2, 1080, { s: 34, c: C.muted, al: 'center' });
+    txt('Hitung lux per ruangan sebelum beli lampu', W / 2, 1128, { s: 34, c: C.muted, al: 'center' });
+    txt('Angka di video adalah contoh. Sesuaikan dengan', W / 2, 1250, { s: 26, c: C.muted, al: 'center' });
+    txt('denah, tinggi plafon, dan warna dinding sebenarnya.', W / 2, 1288, { s: 26, c: C.muted, al: 'center' });
+  });
+}
+
+function render(T) {
+  REAL_T = T; const t = TAU = warp(T);
+  bgGrid();
+  if (t < 6.2) sceneTitle(t);
+  else if (t < 24) sceneFlow(t);
+  else if (t < 40) sceneCable(t);
+  else if (t < 56) sceneFormula(t);
+  else if (t < 72) sceneTable(t);
+  else if (t < 82) scenePlacement(t);
+  else sceneSafety(t);
+  for (const c of [6.2, 24, 40, 56, 72, 82]) {
+    const d = Math.abs(t - c);
+    if (d < 0.35) { ctx.fillStyle = `rgba(11,18,32,${1 - d / 0.35})`; ctx.fillRect(0, 0, W, H); }
+  }
+  subtitles(T);
+  ctx.fillStyle = C.amber; ctx.fillRect(0, 0, W * clamp(T / DURATION), 8);
+}
+window.render = render;
+window.DURATION = DURATION;
+if (!window.__RENDER_MODE__) {
+  const t0 = performance.now();
+  (function loop() { render(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); })();
+}
+</script>
+</body>
+</html>
