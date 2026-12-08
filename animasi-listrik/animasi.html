@@ -14,7 +14,21 @@
 const cv = document.getElementById('c');
 const ctx = cv.getContext('2d');
 const W = 1920, H = 1080;
-const DURATION = 94;
+// Segmen adegan: [awal lama, akhir lama, durasi baru (detik)] — durasi baru mengikuti panjang narasi
+const SEGMENTS = [
+  [0, 6.2, 14], [6.2, 24, 41.5], [24, 40, 21.5], [40, 56, 33.5],
+  [56, 72, 15.5], [72, 82, 16.5], [82, 89.2, 15.5], [89.2, 94, 5],
+];
+const DURATION = SEGMENTS.reduce((a, s) => a + s[2], 0);
+let REAL_T = 0, TAU = 0;
+function warp(T) {
+  let acc = 0;
+  for (const [o0, o1, n] of SEGMENTS) {
+    if (T < acc + n) return o0 + (T - acc) / n * (o1 - o0);
+    acc += n;
+  }
+  return 94;
+}
 
 const C = {
   bg: '#0b1220', panel: '#121c2f', panel2: '#18243b', line: '#2a3a57',
@@ -75,6 +89,7 @@ function drawPath(pts, p, color, lw = 6, dash) {
   ctx.stroke(); ctx.restore();
 }
 function flowDots(pts, t, color, speed = 160, gap = 60, r = 6) {
+  t = REAL_T + (t - TAU); // gerak titik arus memakai waktu nyata agar kecepatannya konstan
   const L = pathLen(pts);
   const off = (t * speed) % gap;
   ctx.save(); ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 14;
@@ -456,7 +471,8 @@ function sceneSafety(t) {
   });
 }
 
-function render(t) {
+function render(T) {
+  REAL_T = T; const t = TAU = warp(T);
   bgGrid();
   if (t < 6.2) sceneTitle(t);
   else if (t < 24) sceneFlow(t);
@@ -472,7 +488,7 @@ function render(t) {
     if (d < 0.35) { ctx.fillStyle = `rgba(11,18,32,${1 - d / 0.35})`; ctx.fillRect(0, 0, W, H); }
   }
   // progress bar
-  ctx.fillStyle = C.amber; ctx.fillRect(0, H - 6, W * clamp(t / DURATION), 6);
+  ctx.fillStyle = C.amber; ctx.fillRect(0, H - 6, W * clamp(T / DURATION), 6);
 }
 window.render = render;
 window.DURATION = DURATION;
