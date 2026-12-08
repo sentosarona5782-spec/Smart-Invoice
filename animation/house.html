@@ -9,9 +9,28 @@
 </style>
 </head>
 <body>
-<canvas id="c" width="1920" height="1080"></canvas>
+<canvas id="c"></canvas>
 <script>
-const W = 1920, H = 1080, DURATION = 27;
+const VERTICAL = new URLSearchParams(location.search).has('vertical');
+const W = VERTICAL ? 1080 : 1920, H = VERTICAL ? 1920 : 1080, DURATION = 27;
+// Layout: the house is drawn in fixed "scene" coordinates (designed for 1920x1080)
+// and mapped onto the screen with a transform; UI is laid out per orientation.
+const L = VERTICAL ? {
+  s: 1.1, groundY: 1400, cx: 540,
+  sun: [950, 880], clouds: [[60, 800, 0.8, 9], [420, 760, 0.6, 6], [820, 1120, 0.7, 12]],
+  intro: { x: 60, y: 560, w: 960, h: 470, title: ['How to Build', 'a House'], size: 104 },
+  panel: { x: 70, y: 170, w: 700, h: 400, textW: 600, k: 940 / 700 },
+  outro: { x: 70, y: 110, w: 700, h: 520, k: 940 / 700 },
+  prog: { x: 70, y: 1740, segW: 176, font: 28 }
+} : {
+  s: 1, groundY: 820, cx: 1305,
+  sun: [1720, 150], clouds: [[200, 170, 1.0, 9], [760, 110, 0.75, 6], [1300, 210, 0.9, 12]],
+  intro: { x: 400, y: 330, w: 1120, h: 300, title: ['How to Build a House'], size: 92 },
+  panel: { x: 100, y: 300, w: 700, h: 400, textW: 600, k: 1 },
+  outro: { x: 100, y: 250, w: 700, h: 520, k: 1 },
+  prog: { x: 100, y: 990, segW: 128, font: 22 }
+};
+const cv0 = document.getElementById('c'); cv0.width = W; cv0.height = H;
 const cv = document.getElementById('c');
 const ctx = cv.getContext('2d');
 const FONT = 'Inter, "DejaVu Sans", sans-serif';
@@ -34,7 +53,8 @@ const C = {
 };
 
 // house geometry
-const GROUND = 820;
+const GROUND = 820; // scene coordinates
+const SCENE_BOTTOM = GROUND + (H - L.groundY) / L.s;
 const X0 = 970, X1 = 1640;              // wall extent
 const WALL_TOP = 525, BEAM_TOP = 505;
 const COLS = [970, 1290, 1610];         // column left x, width 30
@@ -77,19 +97,20 @@ function roundRect(x, y, w, h, r) {
 
 // ---------- scenery ----------
 function drawSky(t) {
-  const g = ctx.createLinearGradient(0, 0, 0, GROUND);
+  const GY = L.groundY;
+  const g = ctx.createLinearGradient(0, 0, 0, GY);
   g.addColorStop(0, '#BFE0FB'); g.addColorStop(1, '#F2F8FD');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, GY);
   // sun
   const sunGlow = 1 + 0.15 * prog(t, OUTRO, 1.5);
   ctx.save();
   ctx.globalAlpha = 0.25; ctx.fillStyle = '#FFE08A';
-  ctx.beginPath(); ctx.arc(1720, 150, 95 * sunGlow, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(L.sun[0], L.sun[1], 95 * sunGlow, 0, Math.PI * 2); ctx.fill();
   ctx.globalAlpha = 1; ctx.fillStyle = '#FFD35C';
-  ctx.beginPath(); ctx.arc(1720, 150, 60, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(L.sun[0], L.sun[1], 60, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
   // clouds
-  const clouds = [[200, 170, 1.0, 9], [760, 110, 0.75, 6], [1300, 210, 0.9, 12]];
+  const clouds = L.clouds;
   for (const [cx, cy, s, sp] of clouds) {
     const x = ((cx + t * sp) % (W + 300)) - 150;
     ctx.save(); ctx.translate(x, cy); ctx.scale(s, s); ctx.fillStyle = 'rgba(255,255,255,0.92)';
@@ -103,12 +124,13 @@ function drawSky(t) {
   }
   // distant hills
   ctx.fillStyle = '#CFE6C4';
-  ctx.beginPath(); ctx.moveTo(0, GROUND);
-  for (let x = 0; x <= W; x += 20) ctx.lineTo(x, GROUND - 70 - 40 * Math.sin(x / 260) - 20 * Math.sin(x / 90));
-  ctx.lineTo(W, GROUND); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, GY);
+  for (let x = 0; x <= W; x += 20) ctx.lineTo(x, GY - 70 - 40 * Math.sin(x / 260) - 20 * Math.sin(x / 90));
+  ctx.lineTo(W, GY); ctx.fill();
 }
 
 function drawGround() {
+  const GROUND = L.groundY; // screen coordinates here
   ctx.fillStyle = C.soil; ctx.fillRect(0, GROUND, W, H - GROUND);
   // soil speckles
   ctx.fillStyle = 'rgba(0,0,0,0.08)';
@@ -255,7 +277,7 @@ function drawRoof(t) {
     ctx.moveTo(l - ov, base + 14); ctx.lineTo(apex.x, apex.y - 18); ctx.lineTo(r + ov, base + 14); ctx.closePath();
     ctx.clip();
     const top = lerp(base + 20, apex.y - 20, tiles);
-    ctx.beginPath(); ctx.rect(0, top, W, H); ctx.clip();
+    ctx.beginPath(); ctx.rect(0, top, 4000, 4000); ctx.clip();
     const rowH = 24;
     for (let y = base + 14, k = 0; y > apex.y - 30; y -= rowH, k++) {
       ctx.fillStyle = k % 2 ? C.roof : '#BF4436';
@@ -331,7 +353,7 @@ function drawFinishing(t) {
   if (walk > 0) {
     ctx.save(); ctx.globalAlpha = walk; ctx.fillStyle = '#C9C2B6';
     const d = OPENINGS[1];
-    ctx.beginPath(); ctx.moveTo(d.x, GROUND - 2); ctx.lineTo(d.x + d.w, GROUND - 2); ctx.lineTo(d.x + d.w + 40, H); ctx.lineTo(d.x - 40, H); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(d.x, GROUND - 2); ctx.lineTo(d.x + d.w, GROUND - 2); ctx.lineTo(d.x + d.w + 40, SCENE_BOTTOM); ctx.lineTo(d.x - 40, SCENE_BOTTOM); ctx.fill();
     ctx.restore();
   }
   // bushes & flowers
@@ -352,14 +374,16 @@ function drawIntro(t) {
   const a = prog(t, 0.2, 0.6) * (1 - prog(t, 2.5, 0.5));
   if (a <= 0) return;
   ctx.save(); ctx.globalAlpha = a;
-  ctx.fillStyle = 'rgba(255,255,255,0.75)'; roundRect(W / 2 - 560, 330, 1120, 300, 28); ctx.fill();
-  const y = lerp(30, 0, easeOut(prog(t, 0.2, 0.8)));
+  const I = L.intro;
+  ctx.fillStyle = 'rgba(255,255,255,0.75)'; roundRect(I.x, I.y, I.w, I.h, 28); ctx.fill();
+  let y = I.y + 80 + lerp(30, 0, easeOut(prog(t, 0.2, 0.8)));
   ctx.textAlign = 'center'; ctx.fillStyle = C.accent; ctx.font = `700 30px ${FONT}`;
-  ctx.fillText('STEP-BY-STEP TUTORIAL', W / 2, 410 + y);
-  ctx.fillStyle = C.ink; ctx.font = `800 92px ${FONT}`;
-  ctx.fillText('How to Build a House', W / 2, 515 + y);
+  ctx.fillText('STEP-BY-STEP TUTORIAL', W / 2, y);
+  ctx.fillStyle = C.ink; ctx.font = `800 ${I.size}px ${FONT}`;
+  I.title.forEach(ln => { y += I.size * 1.12; ctx.fillText(ln, W / 2, y); });
   ctx.fillStyle = C.sub; ctx.font = `500 36px ${FONT}`;
-  ctx.fillText('From foundation to finishing in 5 stages', W / 2, 580 + y);
+  if (VERTICAL) { ctx.fillText('From foundation to finishing', W / 2, y + 75); ctx.fillText('in 5 stages', W / 2, y + 122); }
+  else ctx.fillText('From foundation to finishing in 5 stages', W / 2, y + 65);
   ctx.restore();
 }
 
@@ -370,7 +394,9 @@ function drawStepPanel(t) {
     if (a <= 0) return;
     const slide = (1 - easeOut(prog(t, s, 0.6))) * -40;
     ctx.save(); ctx.globalAlpha = a; ctx.translate(slide, 0);
-    ctx.fillStyle = 'rgba(255,255,255,0.82)'; roundRect(100, 300, 700, 400, 26); ctx.fill();
+    const P = L.panel;
+    ctx.translate(P.x, P.y); ctx.scale(P.k, P.k); ctx.translate(-100, -300); // panel content is authored at (100, 300)
+    ctx.fillStyle = 'rgba(255,255,255,0.82)'; roundRect(100, 300, P.w, P.h, 26); ctx.fill();
     // number badge
     ctx.fillStyle = C.accent; ctx.beginPath(); ctx.arc(180, 380, 46, 0, 7); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.font = `800 48px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -379,7 +405,7 @@ function drawStepPanel(t) {
     ctx.fillStyle = C.accent; ctx.font = `700 24px ${FONT}`; ctx.fillText(`STEP ${i + 1} OF 5`, 250, 368);
     ctx.fillStyle = C.ink; ctx.font = `800 58px ${FONT}`; ctx.fillText(st.title, 250, 420);
     ctx.fillStyle = C.sub; ctx.font = `500 33px ${FONT}`;
-    wrap(st.text, 600).forEach((ln, k) => ctx.fillText(ln, 150, 505 + k * 48));
+    wrap(st.text, P.textW).forEach((ln, k) => ctx.fillText(ln, 150, 505 + k * 48));
     ctx.restore();
   });
 }
@@ -388,14 +414,14 @@ function drawProgress(t) {
   const a = prog(t, 2.8, 0.5) * (1 - prog(t, OUTRO, 0.5));
   if (a <= 0) return;
   ctx.save(); ctx.globalAlpha = a;
-  const x0 = 100, y = 990, segW = 128, gap = 15;
+  const x0 = L.prog.x, y = L.prog.y, segW = L.prog.segW, gap = 15;
   for (let i = 0; i < 5; i++) {
     const x = x0 + i * (segW + gap);
     ctx.fillStyle = 'rgba(255,255,255,0.35)'; roundRect(x, y, segW, 12, 6); ctx.fill();
     const p = prog(t, STEP_T[i], STEP_LEN);
     if (p > 0) { ctx.fillStyle = '#FFFFFF'; roundRect(x, y, Math.max(12, segW * p), 12, 6); ctx.fill(); }
-    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = `600 22px ${FONT}`;
-    ctx.fillText(STEPS[i].title, x, y + 45);
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = `600 ${L.prog.font}px ${FONT}`;
+    ctx.fillText(STEPS[i].title, x, y + 25 + L.prog.font);
   }
   ctx.restore();
 }
@@ -405,8 +431,9 @@ function drawOutro(t) {
   if (a <= 0) return;
   ctx.save(); ctx.globalAlpha = a;
   const slide = (1 - easeOut(a)) * -40;
-  ctx.translate(slide, 0);
-  ctx.fillStyle = 'rgba(255,255,255,0.86)'; roundRect(100, 250, 700, 520, 26); ctx.fill();
+  const O = L.outro;
+  ctx.translate(slide + O.x, O.y); ctx.scale(O.k, O.k); ctx.translate(-100, -250); // authored at (100, 250)
+  ctx.fillStyle = 'rgba(255,255,255,0.86)'; roundRect(100, 250, O.w, O.h, 26); ctx.fill();
   ctx.fillStyle = C.ink; ctx.font = `800 64px ${FONT}`; ctx.fillText('Your house', 150, 345);
   ctx.fillText('is ready!', 150, 418);
   STEPS.forEach((st, i) => {
@@ -420,6 +447,9 @@ function drawOutro(t) {
     ctx.restore();
   });
   ctx.restore();
+}
+
+function drawSparkles(t) {
   // sparkles around the house
   for (let i = 0; i < 10; i++) {
     const st = OUTRO + 0.3 + i * 0.18;
@@ -443,11 +473,15 @@ function draw(t) {
   ctx.clearRect(0, 0, W, H);
   drawSky(t);
   drawGround();
+  ctx.save();
+  ctx.translate(L.cx, L.groundY); ctx.scale(L.s, L.s); ctx.translate(-1305, -GROUND);
   drawFoundation(t);
   drawWalls(t);
   drawColumns(t);
   drawRoof(t);
   drawFinishing(t);
+  drawSparkles(t);
+  ctx.restore();
   drawIntro(t);
   drawStepPanel(t);
   drawProgress(t);
