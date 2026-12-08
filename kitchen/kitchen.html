@@ -594,12 +594,84 @@ function draw(t) {
   fade(t);
 }
 
+
+// ---------- COVER IMAGES (?cover=916 or ?cover=11) ----------
+function drawCover(fmt) {
+  const cw = 1080, ch = fmt === '11' ? 1080 : 1920;
+  cv.width = cw; cv.height = ch;
+  // background: soft sage gradient + faint grid
+  const g = ctx.createLinearGradient(0, 0, 0, ch);
+  g.addColorStop(0, '#EEF3EF'); g.addColorStop(1, '#D3DDD6');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+  ctx.strokeStyle = 'rgba(30,42,56,0.05)'; ctx.lineWidth = 1;
+  for (let x = 0; x < cw; x += 40) line(x, 0, x, ch);
+  for (let y = 0; y < ch; y += 40) line(0, y, cw, y);
+
+  const L = fmt === '11'
+    ? { badgeY: 60, t1: 222, t2: 336, sub: null, kx: 540, ky: 400, ks: 0.74, chips: null }
+    : { badgeY: 400, t1: 560, t2: 690, sub: 765, kx: 540, ky: 820, ks: 0.92, chips: 1566 };
+
+  // badge
+  ctx.font = `800 30px ${FONT}`; ctx.textAlign = 'center';
+  const bt = 'KITCHEN DESIGN GUIDE', bw = ctx.measureText(bt).width + 48;
+  ctx.fillStyle = C.accent; roundRect(cw / 2 - bw / 2, L.badgeY, bw, 54, 27); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(bt, cw / 2, L.badgeY + 28); ctx.textBaseline = 'alphabetic';
+  // title
+  ctx.fillStyle = C.ink; ctx.font = `900 104px ${FONT}`; ctx.fillText('Ideal Kitchen Set', cw / 2, L.t1);
+  ctx.fillStyle = '#6F8F78'; ctx.font = `900 124px ${FONT}`; ctx.fillText('Dimensions', cw / 2, L.t2);
+  if (L.sub) { ctx.fillStyle = C.sub; ctx.font = `600 40px ${FONT}`; ctx.fillText('7 measurements every kitchen needs', cw / 2, L.sub); }
+  ctx.textAlign = 'left';
+
+  // the kitchen (front view) with key measurements
+  ctx.save();
+  ctx.translate(L.kx, L.ky); ctx.scale(L.ks, L.ks); ctx.translate(-EX(RUN / 2), -EY(262));
+  const fx0 = EX(-20), fx1 = EX(RUN + 20), fy0 = EY(262), fy1 = EY(0) + 40;
+  ctx.shadowColor = 'rgba(30,42,56,0.25)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 16;
+  ctx.fillStyle = C.wall; roundRect(fx0, fy0, fx1 - fx0, fy1 - fy0, 18); ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.save(); roundRect(fx0, fy0, fx1 - fx0, fy1 - fy0, 18); ctx.clip();
+  drawElevation(20, 1);
+  ctx.restore();
+  dimV(EX(262), EY(0), EY(85), '85–90 cm', 1);
+  dimV(EX(240), EY(85), EY(155), '60–70 cm', 1);
+  dimV(EX(30), EY(155), EY(225), '70–80 cm', 1);
+  ctx.restore();
+
+  // topic chips (9:16 only, still inside the 4:5 crop)
+  if (L.chips) {
+    const chips = ['Worktop', 'Hood', 'Cabinets', 'Bar', 'Walkway', 'Triangle'];
+    ctx.font = `700 28px ${FONT}`;
+    const widths = chips.map(c => ctx.measureText(c).width + 34);
+    const gap = 12, rows = [chips];
+    let k = 0;
+    rows.forEach((row, r) => {
+      const ws = row.map((_, i) => widths[k + i]);
+      let x = cw / 2 - (ws.reduce((a, b) => a + b, 0) + gap * (row.length - 1)) / 2;
+      row.forEach((c, i) => {
+        const y = L.chips + r * 70;
+        ctx.fillStyle = '#FFFFFF'; roundRect(x, y, ws[i], 54, 27); ctx.fill();
+        ctx.strokeStyle = '#A9BCAD'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = C.ink; ctx.textBaseline = 'middle'; ctx.fillText(c, x + 17, y + 28); ctx.textBaseline = 'alphabetic';
+        x += ws[i] + gap;
+      });
+      k += row.length;
+    });
+    // play hint at the bottom (outside the feed crop, visible full-screen)
+    ctx.fillStyle = C.ink; ctx.font = `700 34px ${FONT}`; ctx.textAlign = 'center';
+    ctx.fillText('Save it for your renovation  →', cw / 2, 1800);
+    ctx.textAlign = 'left';
+  }
+}
+window.drawCover = drawCover;
+
 window.DURATION = DURATION;
 window.SFX = SFX;
 window.draw = draw;
 window.ready = document.fonts.load(`800 40px Inter`).then(() => document.fonts.load(`500 40px Inter`)).then(() => document.fonts.load(`700 40px Inter`)).then(() => true);
 
-if (!navigator.webdriver) {
+const COVER = new URLSearchParams(location.search).get('cover');
+if (COVER) { window.ready.then(() => drawCover(COVER)); }
+else if (!navigator.webdriver) {
   const start = performance.now();
   (function loop() { draw(((performance.now() - start) / 1000) % DURATION); requestAnimationFrame(loop); })();
 } else draw(0);
