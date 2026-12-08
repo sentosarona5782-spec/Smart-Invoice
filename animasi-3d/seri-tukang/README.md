@@ -11,6 +11,7 @@ Semua efek suara disintesis dengan kode (`sfxlib.py`, numpy), jadi gratis dan be
 | `atap-baja-ringan/` | `pasang_atap_baja_ringan_9x16.mp4` | 53 dtk | Atap pelana: kuda-kuda baja ringan + angkur → aluminium foil (di atas kuda-kuda, di bawah reng, overlap) → reng baja ringan → genteng morando dari bawah ke atas → nok |
 | `benar-salah/` | `benar_vs_salah_cakar_ayam_9x16.mp4` | 51 dtk | Layar terbagi (atas SALAH, bawah BENAR): besi menempel tanah vs diganjal beton decking · tanpa lantai kerja vs pasir + lantai kerja · besi kolom lurus vs kaki ditekuk & diikat |
 | `jenis-genteng/` | `4_jenis_genteng_9x16.mp4` | 53 dtk | **Dengan narasi AI (suara Bayu) + subtitle, tanpa musik.** Tanah liat · keramik · beton · metal pasir, tiap jenis dengan kartu Berat & Harga relatif, lalu ringkasan 2×2 → ajakan komentar. Buat ulang: render 53.5 dtk lalu `jenis-genteng/mix.sh` |
+| `hitung-atap/` | `hitung_atap_pelana_limas_9x16.mp4` | 61 dtk | Rumah 6×12, kemiringan 30°, tritis 60 cm: denah atap 7,2×13,2 → panjang miring 3,6 ÷ cos 30° = 4,16 m → pelana 2 bidang = 109,8 m² → limas (nok 6,0 m, 2 trapesium + 2 segitiga) = 109,8 m² juga → genteng (contoh 14/m²) pelana +5% ≈ 1.614, limas +10% ≈ 1.691 |
 
 ## Struktur
 - `common.js` / `common.css`: kerangka bersama (renderer, lantai, label, langkah, kamera, "SELESAI").
@@ -29,4 +30,4 @@ node render.js sloof sloof/video_raw.mp4 30 24
 ## Catatan teknis
 Angka di label mengikuti praktik umum di lapangan: overlap 40 × diameter, perekat hebel ± 3 mm,
 1 m² ≈ 8,3 blok hebel 60×20, campuran beton 1:2:3, jarak kuda-kuda ± 1–1,2 m, dan jarak reng ± 21–25 cm
-(data pabrikan genteng morando tidak konsisten, jadi cek ke produsen/toko). Perbandingan berat & harga genteng sengaja relatif (tanpa angka), karena berbeda per merek dan daerah. Untuk bangunan sungguhan, ikuti gambar dan hitungan struktur.
+(data pabrikan genteng morando tidak konsisten, jadi cek ke produsen/toko). Isi genteng per m² sangat bervariasi (± 10–28 buah tergantung jenis & ukuran), jadi video hitung atap memakai contoh 14/m². Perbandingan berat & harga genteng sengaja relatif (tanpa angka), karena berbeda per merek dan daerah. Untuk bangunan sungguhan, ikuti gambar dan hitungan struktur.
