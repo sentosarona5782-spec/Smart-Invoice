@@ -1,0 +1,5 @@
+{"total": 27.0, "mortar": [1.0, 3.0],
+ "row0": [3.4, 4.0, 4.6], "row0_dur": 0.4,
+ "level": [6.0, 7.7], "level_ding": 7.2,
+ "row_start": 8.0, "row_gap": 2.6, "rows": 5, "glue_dur": 0.6, "blk_gap": 0.33, "blk_dur": 0.3,
+ "plumb": [18.8, 21.0], "plumb_ding": 20.4, "done": 22.0}

@@ -1,0 +1,12 @@
+# Waktu mulai tiap adegan di narasi_A.mp3 (detik), dari deteksi jeda
+1 Pembuka            0.00
+2 Apa itu footplat   8.98
+3 Marking & galian  17.59
+4 Dasar galian      30.62
+5 Rangka besi       41.22
+6 Besi kolom        68.78
+7 Ganjal/bekisting  86.95
+8 Cor beton        102.04
+9 Perawatan        117.58
+10 Penutup         128.77
+# Total durasi 138.32

@@ -1,0 +1,4 @@
+{"total": 53.5, "off": 0.5,
+ "sections": [[7.6, "tanah"], [16.65, "keramik"], [27.3, "beton"], [36.15, "metal"]],
+ "moss": 13.1, "sparkle": [21.9, 24.2], "heavy": [31.9, 34.2], "reveal": [33.4, 36.0],
+ "light": [38.6, 40.6], "sun": [41.3, 44.3], "summary": 46.9, "comment": 49.9, "done": 99}
