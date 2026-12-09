@@ -12,6 +12,7 @@ Semua efek suara disintesis dengan kode (`sfxlib.py`, numpy), jadi gratis dan be
 | `benar-salah/` | `benar_vs_salah_cakar_ayam_9x16.mp4` | 51 dtk | Layar terbagi (atas SALAH, bawah BENAR): besi menempel tanah vs diganjal beton decking · tanpa lantai kerja vs pasir + lantai kerja · besi kolom lurus vs kaki ditekuk & diikat |
 | `jenis-genteng/` | `4_jenis_genteng_9x16.mp4` | 53 dtk | **Dengan narasi AI (suara Bayu) + subtitle, tanpa musik.** Tanah liat · keramik · beton · metal pasir, tiap jenis dengan kartu Berat & Harga relatif, lalu ringkasan 2×2 → ajakan komentar. Buat ulang: render 53.5 dtk lalu `jenis-genteng/mix.sh` |
 | `hitung-atap/` | `hitung_atap_pelana_limas_9x16.mp4` | 61 dtk | Rumah 6×12, kemiringan 30°, tritis 60 cm: denah atap 7,2×13,2 → panjang miring 3,6 ÷ cos 30° = 4,16 m → pelana 2 bidang = 109,8 m² → limas (nok 6,0 m, 2 trapesium + 2 segitiga) = 109,8 m² juga → genteng (contoh 14/m²) pelana +5% ≈ 1.614, limas +10% ≈ 1.691 |
+| `bendungan/` | `cara_kerja_bendungan_9x16.mp4` | 53 dtk | Bendungan umum (tanpa nama): musim hujan waduk terisi → menara pengambilan, pintu dibuka, terowongan (potongan melintang) → irigasi: saluran primer → pintu bagi → sekunder → tersier → sawah → air baku: pipa → IPA → rumah warga → musim kemarau tetap ada cadangan → ringkasan |
 
 ## Struktur
 - `common.js` / `common.css`: kerangka bersama (renderer, lantai, label, langkah, kamera, "SELESAI").
