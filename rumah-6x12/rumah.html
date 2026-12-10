@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Rumah 6 × 12 m</title>
+<style>
+  html, body { margin: 0; background: #111; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, "DejaVu Sans", sans-serif; transform-origin: 0 0; }
+  #bg { position: absolute; left: 0; top: -40px; width: 1500px; height: 2000px; background: url(latar-blur.jpg) center/cover; }
+  #view { position: absolute; inset: 0; perspective: 1700px; }
+  #card { position: absolute; left: -35px; top: 360px; width: 1150px; height: 1150px; transform-origin: 50% 50%;
+          box-shadow: 0 40px 90px rgba(0,0,0,0.55); border-radius: 26px; overflow: hidden; }
+  #card img { display: block; width: 1150px; height: 1150px; }
+  #card svg { position: absolute; inset: 0; width: 1150px; height: 1150px; }
+  .ui { position: absolute; opacity: 0; }
+  #title { left: 0; right: 0; top: 70px; text-align: center; color: #fff; }
+  #pill { display: inline-block; background: #E07A2E; color: #fff; font-weight: 800; font-size: 30px; letter-spacing: 1px;
+          padding: 10px 26px; border-radius: 40px; }
+  #big { font-weight: 900; font-size: 118px; line-height: 1.05; margin-top: 14px; text-shadow: 0 6px 24px rgba(0,0,0,0.45); }
+  #sub, #cta { font-weight: 600; font-size: 36px; margin-top: 8px; text-shadow: 0 3px 12px rgba(0,0,0,0.5); }
+  #cta { position: absolute; left: 0; right: 0; top: 0; opacity: 0; }
+  #plan { right: 50px; top: 1490px; width: 248px; height: 400px; background: rgba(255,255,255,0.95); border-radius: 26px;
+          box-shadow: 0 20px 50px rgba(0,0,0,0.35); }
+  .chip { left: 50px; background: rgba(255,255,255,0.95); color: #1E2A38; font-weight: 800; font-size: 34px; padding: 14px 26px;
+          border-radius: 18px; box-shadow: 0 12px 30px rgba(0,0,0,0.3); }
+  .chip b { color: #E07A2E; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg"></div>
+  <div id="view">
+    <div id="card">
+      <img src="rumah-1500.jpg" alt="">
+      <!-- overlay drawn in the original photo's coordinates (715 x 716) -->
+      <svg viewBox="0 0 715 716">
+        <g id="dim6" opacity="0">
+          <line id="dimLine" x1="68" y1="662" x2="68" y2="662" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+          <line x1="68" y1="640" x2="68" y2="676" stroke="#FFFFFF" stroke-width="2.4"/>
+          <line id="dimEnd" x1="656" y1="618" x2="656" y2="654" stroke="#FFFFFF" stroke-width="2.4" opacity="0"/>
+          <polygon id="arrowL" points="68,662 80,656 80,668" fill="#fff" transform="rotate(-2.2 68 662)"/>
+          <polygon id="arrowR" points="656,636 644,630 644,642" fill="#fff" opacity="0" transform="rotate(-2.2 656 636)"/>
+          <g id="dimLabel" opacity="0" transform="translate(362 649) rotate(-2.2)">
+            <rect x="-44" y="-20" width="88" height="40" rx="12" fill="#E07A2E"/>
+            <text x="0" y="9" text-anchor="middle" font-size="26" font-weight="800" fill="#fff" font-family="Inter, sans-serif">6 m</text>
+          </g>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <div id="title" class="ui">
+    <div id="pill">DESAIN RUMAH MINIMALIS</div>
+    <div id="big">Rumah 6 × 12 m</div>
+    <div style="position:relative">
+      <div id="sub">Tampak depan · carport &amp; taman</div>
+      <div id="cta">Simpan untuk inspirasi rumahmu</div>
+    </div>
+  </div>
+
+  <div id="plan" class="ui">
+    <svg viewBox="0 0 310 500" width="248" height="400" font-family="Inter, sans-serif">
+      <text x="155" y="50" text-anchor="middle" font-size="28" font-weight="800" fill="#1E2A38">Denah lahan</text>
+      <!-- lot 6 x 12 m at 26 px per metre -->
+      <g transform="translate(77 80)">
+        <rect x="0" y="0" width="156" height="312" fill="#EAF0EC" stroke="#1E2A38" stroke-width="4"/>
+        <g stroke="rgba(30,42,56,0.12)" stroke-width="1">
+          <line x1="26" y1="0" x2="26" y2="312"/><line x1="52" y1="0" x2="52" y2="312"/><line x1="78" y1="0" x2="78" y2="312"/>
+          <line x1="104" y1="0" x2="104" y2="312"/><line x1="130" y1="0" x2="130" y2="312"/>
+          <line x1="0" y1="52" x2="156" y2="52"/><line x1="0" y1="104" x2="156" y2="104"/><line x1="0" y1="156" x2="156" y2="156"/>
+          <line x1="0" y1="208" x2="156" y2="208"/><line x1="0" y1="260" x2="156" y2="260"/>
+        </g>
+        <!-- 12 m dimension, drawn bottom to top -->
+        <line id="p12" x1="190" y1="312" x2="190" y2="312" stroke="#E07A2E" stroke-width="4"/>
+        <line x1="180" y1="312" x2="200" y2="312" stroke="#E07A2E" stroke-width="3"/>
+        <line id="p12end" x1="180" y1="0" x2="200" y2="0" stroke="#E07A2E" stroke-width="3" opacity="0"/>
+        <g id="p12lab" opacity="0" transform="translate(190 156)">
+          <rect x="-34" y="-20" width="68" height="40" rx="10" fill="#E07A2E"/>
+          <text x="0" y="8" text-anchor="middle" font-size="22" font-weight="800" fill="#fff">12 m</text>
+        </g>
+        <!-- 6 m dimension -->
+        <line x1="0" y1="340" x2="156" y2="340" stroke="#1E2A38" stroke-width="3"/>
+        <line x1="0" y1="330" x2="0" y2="350" stroke="#1E2A38" stroke-width="3"/>
+        <line x1="156" y1="330" x2="156" y2="350" stroke="#1E2A38" stroke-width="3"/>
+        <rect x="48" y="322" width="60" height="36" rx="10" fill="#1E2A38"/>
+        <text x="78" y="347" text-anchor="middle" font-size="22" font-weight="800" fill="#fff">6 m</text>
+        <text x="78" y="300" text-anchor="middle" font-size="18" font-weight="700" fill="#5B6B66">DEPAN</text>
+        <path d="M78 270 l-10 14 h20 z" fill="#5B6B66"/>
+      </g>
+      <text x="155" y="478" text-anchor="middle" font-size="26" font-weight="800" fill="#1E2A38">Luas <tspan fill="#E07A2E">72 m²</tspan></text>
+    </svg>
+  </div>
+
+  <div id="c1" class="ui chip" style="top:1560px">Lebar <b>6 m</b></div>
+  <div id="c2" class="ui chip" style="top:1655px">Panjang <b>12 m</b></div>
+  <div id="c3" class="ui chip" style="top:1750px">Luas tanah <b>72 m²</b></div>
+  <div id="fade" style="position:absolute;inset:0;background:#000;opacity:1"></div>
+</div>
+<script>
+const DURATION = 30;
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const prog = (t, s, d) => clamp((t - s) / d);
+const lerp = (a, b, p) => a + (b - a) * p;
+const easeOut = p => 1 - Math.pow(1 - p, 3);
+const easeInOut = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+const easeBack = p => { const c1 = 1.70158, c3 = c1 + 1; return p <= 0 ? 0 : 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+const $ = id => document.getElementById(id);
+
+// sound events for audio.py (music is added there)
+const SFX = [
+  { type: 'whoosh', t: 0.4, vol: 0.35, dur: 1.4 },
+  { type: 'pop', t: 1.0, vol: 0.3 },
+  { type: 'tape', t: 9.7, vol: 0.3 },
+  { type: 'pop', t: 11.2, vol: 0.25, pitch: 1.3 },
+  { type: 'pop', t: 13.2, vol: 0.3 },
+  { type: 'tape', t: 14.4, vol: 0.3 },
+  { type: 'pop', t: 17.5, vol: 0.25, pitch: 1.2 },
+  { type: 'pop', t: 18.0, vol: 0.25, pitch: 1.3 },
+  { type: 'pop', t: 18.5, vol: 0.25, pitch: 1.4 },
+  { type: 'chime', t: 24.0, vol: 0.3 }
+];
+
+function show(el, a, dy = 0, s = 1) {
+  el.style.opacity = a;
+  el.style.transform = `translateY(${dy}px) scale(${s})`;
+}
+
+function setTime(t) {
+  // camera: right side -> left side, with a slight orbit and slow push-in
+  // close on the right side -> pull back to the whole house -> close on the left side (carport)
+  const p = easeInOut(prog(t, 0, 30));
+  const sc = t < 9 ? 1 + 0.3 * (1 - easeInOut(prog(t, 0, 9))) : 1 + 0.25 * easeInOut(prog(t, 21, 9));
+  const zoom = t < 9 ? (sc - 1) / 0.3 : (sc - 1) / 0.25;
+  const x = (t < 15 ? -230 : 230) * zoom + lerp(-40, 40, p);
+  const rot = lerp(-14, 14, p);
+  $('card').style.transform = `translate3d(${x}px, 0, 0) rotateY(${rot}deg) scale(${sc})`;
+  $('bg').style.transform = `translateX(${lerp(0, -420, p)}px) scale(${lerp(1.04, 1.0, p)})`;
+
+  // title
+  show($('title'), prog(t, 0.5, 0.8), (1 - easeOut(prog(t, 0.5, 0.9))) * 30);
+  $('sub').style.opacity = 1 - prog(t, 23.6, 0.4);
+  $('cta').style.opacity = prog(t, 24.0, 0.5);
+  $('cta').style.transform = `translateY(${(1 - easeOut(prog(t, 24, 0.6))) * 16}px)`;
+
+  // 6 m dimension line along the front of the lot (in photo coordinates)
+  const d = easeInOut(prog(t, 9.5, 1.6));
+  $('dim6').setAttribute('opacity', prog(t, 9.3, 0.3) * (1 - prog(t, 22.5, 0.6)));
+  $('dimLine').setAttribute('x2', lerp(68, 656, d));
+  $('dimLine').setAttribute('y2', lerp(662, 636, d));
+  const done = prog(t, 11.1, 0.25);
+  $('dimEnd').setAttribute('opacity', done);
+  $('arrowR').setAttribute('opacity', done);
+  $('dimLabel').setAttribute('opacity', done);
+  $('dimLabel').setAttribute('transform', `translate(362 649) rotate(-2.2) scale(${easeBack(prog(t, 11.1, 0.4)) || 0.001})`);
+
+  // mini plan with the 12 m depth
+  show($('plan'), prog(t, 13.0, 0.5), (1 - easeOut(prog(t, 13.0, 0.7))) * 40);
+  const q = easeInOut(prog(t, 14.2, 1.6));
+  $('p12').setAttribute('y2', lerp(312, 0, q));
+  $('p12end').setAttribute('opacity', prog(t, 15.8, 0.2));
+  $('p12lab').setAttribute('opacity', prog(t, 15.8, 0.3));
+
+  // summary chips
+  ['c1', 'c2', 'c3'].forEach((id, i) => {
+    const s = easeBack(prog(t, 17.5 + i * 0.5, 0.45));
+    $(id).style.opacity = clamp(s);
+    $(id).style.transform = `translateX(${(1 - clamp(s)) * -60}px) scale(${0.9 + 0.1 * clamp(s)})`;
+  });
+
+  $('fade').style.opacity = Math.max(1 - prog(t, 0, 0.6), prog(t, DURATION - 0.8, 0.8));
+}
+
+window.DURATION = DURATION;
+window.SFX = SFX;
+window.setTime = setTime;
+window.ready = Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode())]).then(() => true);
+
+if (!navigator.webdriver) {
+  // live preview: fit the stage to the window
+  const fit = () => { const s = Math.min(innerWidth / 1080, innerHeight / 1920); $('stage').style.transform = `scale(${s})`; };
+  addEventListener('resize', fit); fit();
+  const start = performance.now();
+  (function loop() { setTime(((performance.now() - start) / 1000) % DURATION); requestAnimationFrame(loop); })();
+} else setTime(0);
+</script>
+</body>
+</html>
