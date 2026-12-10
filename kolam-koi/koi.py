@@ -220,6 +220,86 @@ def _frac_of(pt):
     return best[1]
 F_CH2, F_CH3, F_PUMP, F_UV = _frac_of((100, 340, 76)), _frac_of((170, 340, 20)), _frac_of((240, 340, 26)), _frac_of((150, 340, 125))
 
+
+# ---------------- English version (KOI_LANG=en) ----------------
+EN = os.environ.get('KOI_LANG') == 'en'
+TR = {
+    'Sirkulasi Kolam Koi': 'Koi Pond Circulation',
+    'Filter 4 ruang gravitasi  ·  3 × 2 × 1 m': '4-chamber gravity filter  ·  3 × 2 × 1 m',
+    'Kolam koi jernih': 'A crystal-clear koi pond',
+    'Air kolam disaring terus-menerus, 24 jam.': 'Pond water is filtered non-stop, 24 hours a day.',
+    'Pipa PVC': 'PVC pipes',
+    '3"  ·  2"  ·  1½" + stop kran': '3"  ·  2"  ·  1½" + ball valves',
+    'Sikat filter': 'Filter brushes',
+    'Media bio (kaldnes)': 'Bio media (K1)',
+    '± 100 liter': '± 100 litres',
+    'Pompa celup': 'Submersible pump',
+    '5.000 liter/jam': '5,000 L/h',
+    'Lampu UV & aerator': 'UV lamp & air pump',
+    'UV 18 W  ·  aerator 40 L/mnt': 'UV 18 W  ·  air pump 40 L/min',
+    'Bahan & Alat': 'Materials & Tools',
+    'Siapkan bahan': 'Get the materials ready',
+    'Ukuran contoh untuk kolam 3 × 2 × 1 m (± 5.400 L air).': 'Example sizes for a 3 × 2 × 1 m pond (± 5,400 L of water).',
+    'Ruang 1': 'Chamber 1', 'Ruang 2': 'Chamber 2', 'Ruang 3': 'Chamber 3', 'Ruang 4': 'Chamber 4',
+    'Volume air ± 5.400 L': 'Water volume ± 5,400 L',
+    'Filter 4 × (60×60×100) ≈ 24% volume kolam': 'Filter 4 × (60×60×100) ≈ 24% of pond volume',
+    'GAMBAR KERJA': 'PLAN',
+    'Ukuran kolam & filter': 'Pond & filter sizes',
+    'Volume filter idealnya ± 20–30% volume kolam.': 'Ideally the filter holds ± 20–30% of the pond volume.',
+    'Pipa 3" ke ruang 1': '3" pipe to chamber 1',
+    'LANGKAH 1': 'STEP 1', 'LANGKAH 2': 'STEP 2', 'LANGKAH 3': 'STEP 3', 'LANGKAH 4': 'STEP 4',
+    'Drain di titik terendah, skimmer ambil kotoran permukaan.': 'Drain at the lowest point, skimmer takes surface debris.',
+    'Ruang 1 · endap': 'Chamber 1 · settling',
+    '16 sikat filter': '16 filter brushes',
+    'Kaldnes ± 100 L': 'K1 media ± 100 L',
+    'Kran kuras': 'Flush valves',
+    'Isi ruang filter': 'Fill the filter chambers',
+    'Endap → sikat → bio media → pompa. Tiap ruang ada kran kuras.': 'Settle → brushes → bio media → pump. Each has a flush valve.',
+    'Lampu UV 18 W': 'UV lamp 18 W',
+    'Pipa balik 1½"': '1½" return pipe',
+    'Air terjun': 'Waterfall',
+    'Aerator 40 L/mnt': 'Air pump 40 L/min',
+    'Batu aerasi': 'Air stones',
+    'UV, pipa balik & aerator': 'UV, return pipe & aeration',
+    'UV bikin air tidak hijau, aerator tambah oksigen.': 'UV stops green water, the air pump adds oxygen.',
+    'Kotoran dari dasar & permukaan tersedot ke filter.': 'Dirt from the bottom & surface is drawn to the filter.',
+    'Kotoran berat turun & mengendap di dasar.': 'Heavy debris sinks and settles on the floor.',
+    'Ruang 2 · sikat': 'Chamber 2 · brushes',
+    'Sikat menahan kotoran halus yang melayang.': 'Brushes trap the fine floating particles.',
+    'Ruang 3 · bio': 'Chamber 3 · bio',
+    'Bakteri baik di kaldnes mengurai amonia.': 'Good bacteria on the media break down ammonia.',
+    'Pompa → UV → kolam': 'Pump → UV → pond',
+    'Air jernih kembali lewat UV & air terjun.': 'Clean water returns through the UV & waterfall.',
+    'Sirkulasi berjalan': 'Circulation running',
+    'Isi air & nyalakan': 'Fill up & switch on',
+    'Air kolam & filter sama tinggi (sistem gravitasi).': 'Pond & filter share one water level (gravity-fed).',
+    'Air kolam berputar ± 1× tiap 1–1,5 jam.': 'The whole pond turns over about once every 1–1.5 hours.',
+    'Skimmer dinding 2"': '2" wall skimmer',
+    'Pipa PVC 3" (± 3,3 m)': 'PVC pipe 3" (± 3.3 m)',
+    'Pipa PVC 2" (± 6 m)': 'PVC pipe 2" (± 6 m)',
+    'Pipa PVC 1½" (± 6,6 m)': 'PVC pipe 1½" (± 6.6 m)',
+    '1 batang': '1 length', '2 batang': '2 lengths',
+    'Tee 2" + stop kran 2"': '2" tees + 2" ball valves',
+    'Sikat filter Ø15 × 60 cm': 'Filter brushes Ø15 × 60 cm',
+    'Media kaldnes': 'K1 bio media',
+    'Pompa celup 5.000 L/jam': 'Submersible pump 5,000 L/h',
+    'Aerator 40 L/mnt + 4 batu': 'Air pump 40 L/min + 4 stones',
+    'Lem PVC & seal tape': 'PVC cement & thread tape',
+    'secukupnya': 'as needed',
+    'Daftar Bahan': 'Materials List',
+    'Kolam 3 × 2 × 1 m  ·  filter 4 ruang': '3 × 2 × 1 m pond  ·  4-chamber filter',
+    'Angka = contoh hitungan': 'Numbers are examples',
+    'Cek spesifikasi produk & kondisi lapangan.': 'Check product specs & your site conditions.',
+    'Air jernih,': 'Clear water,',
+    'koi sehat': 'healthy koi',
+    'Kuras ruang 1 & 2 rutin': 'Flush chambers 1 & 2 regularly',
+    'Buka kran kuras 1–2× seminggu, jangan cuci media bio dengan kaporit.': 'Open the flush valves 1–2× a week; never rinse bio media in tap water.',
+}
+
+
+def tr(s):
+    return TR.get(s, s) if EN else s
+
 # ---------------- text sprites ----------------
 @functools.lru_cache(maxsize=512)
 def font(w, size):
@@ -228,6 +308,7 @@ def font(w, size):
 
 @functools.lru_cache(maxsize=1024)
 def text_sprite(txt, size, w='Bold', color=WHITE, bg=None, pad=(36, 18), radius=None):
+    txt = tr(txt)
     f = font(w, size)
     l, tp, r, b = f.getbbox(txt)
     tw, th = r - l, int(size * 1.0)
@@ -989,7 +1070,7 @@ def scene_run(img, t, lt):
         anchors = [((150, 100, 0), -380, -520), ((60, 340, 50), 40, 520), ((120, 340, 60), 60, 560),
                    ((180, 340, 60), 300, 380), ((186, 340, 125), 280, -360)]
         a3, dx, dy = anchors[si]
-        label(img, f'{si + 1}. {name}', a3, dx, dy, prog(sl, 0.1, 0.3) * (1 - prog(sl, 3.6, 0.4)) if si < 4 else prog(sl, 0.1, 0.3))
+        label(img, f'{si + 1}. {tr(name)}', a3, dx, dy, prog(sl, 0.1, 0.3) * (1 - prog(sl, 3.6, 0.4)) if si < 4 else prog(sl, 0.1, 0.3))
         caption(img, 'LANGKAH 4', 'Sirkulasi berjalan', tip, 1)
     elif lt <= 3.6:
         caption(img, 'LANGKAH 4', 'Isi air & nyalakan', 'Air kolam & filter sama tinggi (sistem gravitasi).', prog(lt, 0.2, 0.5))

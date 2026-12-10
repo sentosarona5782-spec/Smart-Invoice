@@ -1,4 +1,4 @@
-"""Thumbnail 9:16 (2160x3840) for the koi pond video. Usage: python3 thumb.py out.png"""
+"""Thumbnail 9:16 (2160x3840) for the koi pond video. Usage: [KOI_LANG=en] python3 thumb.py out.png"""
 import sys
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -54,8 +54,13 @@ def ctext(txt, y, f, fill, pill=None, pad=(60, 26)):
     return y + h
 
 ctext('ASMR', 560, F('ExtraBold', 86), (255, 255, 255), pill=(240, 128, 52), pad=(54, 22))
-ctext('Sirkulasi', 720, F('Black', 210), (255, 255, 255))
-ctext('Kolam Koi', 950, F('Black', 210), (240, 128, 52))
-ctext('Kolam 3×2×1 m  ·  filter 4 ruang', 2620, F('ExtraBold', 76), (24, 30, 38), pill=(255, 255, 255), pad=(64, 30))
+if koi.EN:
+    ctext('Koi Pond', 720, F('Black', 210), (255, 255, 255))
+    ctext('Circulation', 950, F('Black', 210), (240, 128, 52))
+    ctext('3×2×1 m pond  ·  4-chamber filter', 2620, F('ExtraBold', 76), (24, 30, 38), pill=(255, 255, 255), pad=(64, 30))
+else:
+    ctext('Sirkulasi', 720, F('Black', 210), (255, 255, 255))
+    ctext('Kolam Koi', 950, F('Black', 210), (240, 128, 52))
+    ctext('Kolam 3×2×1 m  ·  filter 4 ruang', 2620, F('ExtraBold', 76), (24, 30, 38), pill=(255, 255, 255), pad=(64, 30))
 out.save(sys.argv[1])
 print('wrote', sys.argv[1])
