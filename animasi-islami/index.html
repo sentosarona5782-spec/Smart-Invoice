@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8">
 <title>Animasi Islami 3D</title>
-<meta name="claude:search" content="Aplikasi pembuat video animasi 3D Islami untuk HP. Pilih cerita atau tulis sendiri, atur tempat, waktu, tokoh dan teks tiap adegan, tambahkan narasi MP3, lalu simpan video tegak MP4 untuk Reels, Shorts dan TikTok. Tampilannya hijau toska seperti ubin masjid, dengan masjid, Ka'bah, gurun dan kampung 3D. Islamic 3D cartoon video maker.">
+<meta name="claude:search" content="Aplikasi pembuat video animasi 3D Islami untuk HP. Tulis cerita sendiri atau dari topik, periksa fakta ayat dan hadis lewat pencarian web, buat narasi ElevenLabs, atur tempat, waktu, tokoh dan teks tiap adegan, lalu simpan video tegak MP4 untuk Reels, Shorts dan TikTok. Tampilannya hijau toska seperti ubin masjid, dengan masjid, Ka'bah, gurun dan kampung 3D. Islamic 3D cartoon video maker.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Fredoka:wght@500;600;700&display=swap">
 <style>
@@ -33,6 +33,9 @@ header button{background:#ffffff26;color:#fff}
 #waktuTeks{color:#fff;font-size:14px;font-variant-numeric:tabular-nums}
 main{background:var(--panel);overflow-y:auto;padding:16px;border-radius:20px 20px 0 0}
 h2{font-size:19px;margin:0 0 10px;font-weight:600;line-height:1.2}p{margin:0 0 12px;max-width:62ch}
+.kartu{border-top:1px solid var(--line);padding:12px 0}.kartu p{margin:4px 0}.kartu a,#t-suara a{color:inherit;overflow-wrap:anywhere}.tanda{font-weight:600}.tanda.ok{color:light-dark(#0c6b3f,#7fe0ae)}.tanda.ragu{color:light-dark(#8a5a00,#ffd27a)}.tanda.tidak{color:var(--acc2)}
+a.tombol{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:#c9402a;color:#fff!important;text-decoration:none;font-weight:600}
+.langkah{background:var(--soft);border-radius:14px;padding:14px;margin-bottom:14px}.langkah input[type=file],.langkah select,.langkah button:not(.utama){background:var(--panel)}
 .kecil{color:var(--mut);font-size:14px}
 label,fieldset{display:block;margin:0 0 14px;border:0;padding:0}legend,label>span{display:block;font-size:14px;color:var(--mut);margin-bottom:5px;padding:0}
 input:not([type=range],[type=checkbox],[type=file]),textarea,select{width:100%;min-height:44px;padding:9px 12px;background:var(--soft)}
@@ -46,7 +49,7 @@ textarea{resize:vertical;display:block}
 input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 input[type=file]{width:100%;padding:10px;background:var(--soft);border-radius:12px}
 .cek{display:flex;gap:10px;align-items:center;min-height:44px}.cek input{width:22px;height:22px;accent-color:#0e6f74;flex:none}.cek span{margin:0;font-size:16px;color:var(--ink)}
-nav{display:grid;grid-template-columns:repeat(4,1fr);background:var(--panel);border-top:1px solid var(--line);padding:4px 8px}
+nav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--panel);border-top:1px solid var(--line);padding:4px 8px}
 nav button{background:none;border-radius:10px;color:var(--mut);padding:0;min-height:48px}
 nav button[aria-current=page]{background:var(--soft);color:var(--ink);font-weight:600}
 #cerita button{display:block;width:100%;text-align:left;margin-bottom:8px;padding:10px 14px;line-height:1.25}
@@ -65,12 +68,17 @@ progress{width:100%;height:14px;accent-color:var(--acc)}
   <div id="kiri"><ol id="daftar"></ol><button id="tambah" style="background:#ffffff26;color:#fff">Tambah adegan</button><input id="geser" type="range" min="0" max="1000" value="0" aria-label="Posisi video"><div id="waktuTeks"></div></div>
 </section>
 <main>
-  <section id="t-cerita" hidden><h2>Pilih cerita</h2><div id="cerita"></div>
-    <div id="ai" hidden><hr><h2>Tulis cerita baru dengan Claude</h2><label><span>Topik</span><input id="topik" placeholder="Misalnya: adab makan untuk anak" maxlength="200"></label><button id="tulis" class="utama">Tulis cerita</button><p class="kecil" style="margin-top:10px">Periksa kembali isi, ayat, dan hadis dengan sumber tepercaya atau ustaz sebelum video dibagikan.</p></div></section>
+  <section id="t-cerita" hidden><h2>Tulis cerita sendiri</h2>
+    <label><span>Naskah (baris kosong = adegan baru)</span><textarea id="naskah" rows="6" maxlength="6000" placeholder="Tempel atau tulis cerita Anda di sini."></textarea></label>
+    <button id="susun" class="utama">Jadikan adegan</button><p class="kecil" style="margin-top:8px">Kata-kata Anda tidak diubah. Hanya tempat, tokoh, dan judul yang dipilihkan.</p>
+    <div id="ai" hidden><hr><h2>Atau buat dari topik</h2><label><span>Topik</span><input id="topik" placeholder="Misalnya: hadis tentang menjaga lisan" maxlength="200"></label><button id="tulis">Tulis cerita</button></div>
+    <hr><h2>Contoh cerita</h2><div id="cerita"></div></section>
+  <section id="t-cek" hidden><h2>Cek fakta</h2><p id="cekInfo"></p><button id="cek" class="utama">Periksa naskah</button><div id="cekHasil" style="margin-top:14px" aria-live="polite"></div><p class="kecil" style="margin-top:12px">Pemeriksaan ini membantu menemukan kekeliruan, tetapi bukan fatwa. Untuk hukum dan derajat hadis, tanyakan juga kepada ustaz.</p></section>
   <section id="t-adegan"><h2 id="judulAdegan">Adegan</h2>
     <label><span>Judul di layar</span><input id="f-judul" maxlength="60"></label>
     <label><span>Narasi (menjadi teks berjalan)</span><textarea id="f-teks" rows="3" maxlength="400"></textarea></label>
     <label><span>Tulisan Arab (boleh kosong)</span><input id="f-arab" lang="ar" dir="rtl" maxlength="120"></label>
+    <label><span>Sumber di layar (boleh kosong)</span><input id="f-sumber" maxlength="80" placeholder="HR. Bukhari no. 1"></label>
     <fieldset><legend>Tempat</legend><div class="pil" data-k="tempat"></div></fieldset>
     <fieldset><legend>Waktu</legend><div class="pil" data-k="waktu"></div></fieldset>
     <fieldset><legend>Tokoh</legend><div class="pil" data-k="tokoh"></div></fieldset>
@@ -78,10 +86,12 @@ progress{width:100%;height:14px;accent-color:var(--acc)}
     <label><span>Lama adegan: <b id="lamaTeks"></b></span><input id="f-lama" type="range" min="2" max="20" step="0.1"></label>
     <div class="baris"><button id="naik">Pindah ke atas</button><button id="turun">Pindah ke bawah</button><button id="salin">Gandakan</button><button id="hapus" class="salah">Hapus adegan</button></div></section>
   <section id="t-suara" hidden><h2>Narasi suara</h2>
-    <p>Buat MP3 di ElevenLabs dari naskah ini, lalu pilih filenya di sini. Pergantian adegan akan mengikuti jeda suara.</p>
-    <div class="baris"><button id="salinNaskah">Salin naskah</button></div>
+    <div id="el" class="langkah" hidden><label><span>Suara ElevenLabs</span><select id="f-suara"></select></label><div class="baris"><button id="suaraLain">Muat suara Indonesia lain</button></div>
+      <p id="biaya"></p><div class="baris"><button id="hitung" class="utama">Siapkan suara</button><button id="buatSuara" class="utama" hidden>Ya, buat suara</button><button id="tidakJadi" hidden>Batal</button></div>
+      <p id="elStatus" aria-live="polite" style="margin:0"></p><div id="elJadi" hidden><p style="margin-top:10px">Suara sudah jadi. Buka MP3, tekan titik tiga, pilih Unduh, lalu kembali ke sini dan pilih filenya di bawah.</p><div class="baris"><a id="elTaut" class="tombol" target="_blank" rel="noopener">Buka MP3</a><button id="elSegar">Perbarui tautan</button></div></div></div>
+    <p id="elTanpa">Buat MP3 di ElevenLabs dari naskah ini, lalu pilih filenya di sini.</p>
     <label><span>File suara (MP3, M4A, atau WAV)</span><input id="mp3" type="file" accept="audio/*"></label>
-    <div id="adaSuara" hidden><p id="infoSuara"></p><div class="baris"><button id="pas">Samakan lagi dengan suara</button><button id="buang" class="salah">Lepas suara</button></div></div>
+    <div class="baris"><button id="salinNaskah">Salin naskah</button></div><div id="adaSuara" hidden><p id="infoSuara"></p><div class="baris"><button id="pas">Samakan lagi dengan suara</button><button id="buang" class="salah">Lepas suara</button></div></div>
     <hr><h2>Suara latar</h2><div class="pil" data-g="latar"></div>
     <label style="margin-top:14px"><span>Keras suara latar</span><input id="f-keras" type="range" min="0" max="1" step="0.05"></label></section>
   <section id="t-simpan" hidden><h2>Simpan video</h2>
@@ -94,7 +104,7 @@ progress{width:100%;height:14px;accent-color:var(--acc)}
     <p id="galat" class="salah" role="alert" style="margin-top:12px"></p>
     <div id="hasil" hidden><hr><button id="unduh" class="utama">Simpan ke HP</button><p id="infoHasil" class="kecil" style="margin-top:8px"></p><video id="vid" controls playsinline></video></div></section>
 </main>
-<nav aria-label="Bagian"><button data-t="cerita">Cerita</button><button data-t="adegan">Adegan</button><button data-t="suara">Suara</button><button data-t="simpan">Simpan</button></nav>
+<nav aria-label="Bagian"><button data-t="cerita">Cerita</button><button data-t="adegan">Adegan</button><button data-t="cek">Cek</button><button data-t="suara">Suara</button><button data-t="simpan">Simpan</button></nav>
 </div><div id="kabar" role="status" hidden></div>
 <script type="module" src="app.js"></script>
 </body></html>

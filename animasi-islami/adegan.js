@@ -6,7 +6,7 @@ let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 214748364
 
 export const TEMPAT = { langit: 'Langit malam', masjid: 'Masjid', kabah: "Ka'bah", sholat: 'Dalam masjid', quran: "Al-Qur'an", kampung: 'Kampung', gurun: 'Gurun' };
 export const WAKTU = { fajar: 'Fajar', siang: 'Siang', senja: 'Senja', malam: 'Malam' };
-export const TOKOH = { tanpa: 'Tanpa tokoh', putra: 'Anak laki-laki', putri: 'Anak perempuan', ayah: 'Ayah dan anak', ibu: 'Ibu dan anak' };
+export const TOKOH = { tanpa: 'Tanpa tokoh', putra: 'Anak laki-laki', putri: 'Anak perempuan', ayah: 'Ayah dan anak', ibu: 'Ibu dan anak', pria: 'Pria dewasa', wanita: 'Wanita dewasa' };
 export const KAMERA = { dekat: 'Mendekat', putar: 'Mengitari', naik: 'Naik perlahan' };
 
 const JAM = {
@@ -246,7 +246,7 @@ export function buatMesin(kanvas) {
       wajah.forEach(w => w.visible = !polos);
       for (const k in P) P[k].visible = false;
       if (ada) { const [x, y, z] = s.spot, ps = t < 1.7 ? 'sapa' : s.dalam && ad.tempat == 'quran' ? 'doa' : 'jelas', tr = (o, dx, ry, p, f) => { o.visible = true; o.position.set(x + dx, y + .02, z); o.rotation.y = ry; pose(o, p, t, f); };
-        if (ad.tokoh == 'putra' || ad.tokoh == 'putri') tr(P[ad.tokoh], 0, -.12, ps, 0);
+        const satu = { putra: P.putra, putri: P.putri, pria: P.ayah, wanita: P.ibu }[ad.tokoh]; if (satu) tr(satu, 0, -.12, ps, 0);
         else { tr(P[ad.tokoh], -.72, .16, ps == 'sapa' ? 'berdiri' : ps, 1); tr(ad.tokoh == 'ayah' ? P.putra : P.putri, .28, -.24, ps == 'jelas' ? 'berdiri' : ps, 0); } }
       mL.uniforms.a.value.set(j.atas); mL.uniforms.b.value.set(j.bawah); S.fog.color.set(j.bawah); S.fog.near = s.dalam ? 100 : 45;
       hemi.color.set(j.h1); hemi.groundColor.set(j.h2); hemi.intensity = s.dalam ? Math.max(1.1, j.hi * .95) : j.hi; sun.color.set(j.sun); sun.intensity = s.dalam ? j.si * .55 : j.si;

@@ -1,9 +1,15 @@
-// Contoh cerita. Susunan: [tempat, waktu, tokoh, kamera, Arab, judul, narasi]
-const b = (...a) => a.map(([tempat, waktu, tokoh, kamera, arab, judul, teks]) => ({ tempat, waktu, tokoh, kamera, arab, judul, teks }));
+// Contoh cerita. Susunan: [tempat, waktu, tokoh, kamera, Arab, judul, narasi, sumber]
+const b = (...a) => a.map(([tempat, waktu, tokoh, kamera, arab, judul, teks, sumber = '']) => ({ tempat, waktu, tokoh, kamera, arab, judul, teks, sumber }));
 const BIS = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
 export const CERITA = [
+  { nama: 'Hadis tentang Niat', isi: b(
+    ['gurun', 'fajar', 'tanpa', 'naik', '', 'Amal sama, nilainya beda?', 'Dua orang mengerjakan amal yang sama. Mengapa nilainya bisa berbeda di sisi Allah?'],
+    ['quran', 'malam', 'tanpa', 'dekat', 'إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ', 'Tergantung niatnya', 'Rasulullah shallallahu alaihi wasallam bersabda, sesungguhnya amal itu tergantung niatnya.', 'HR. Bukhari no. 1 dan Muslim no. 1907'],
+    ['gurun', 'siang', 'tanpa', 'putar', '', 'Setiap orang mendapat niatnya', 'Dan setiap orang akan mendapatkan sesuai dengan apa yang ia niatkan.', 'HR. Bukhari no. 1 dan Muslim no. 1907'],
+    ['kampung', 'siang', 'pria', 'dekat', '', 'Bekerja bisa bernilai ibadah', 'Bekerja mencari nafkah halal untuk keluarga pun bisa bernilai ibadah, bila diniatkan karena Allah.'],
+    ['masjid', 'senja', 'wanita', 'dekat', '', 'Luruskan niat hari ini', 'Jadi, sebelum mulai beramal, luruskan dulu niat kita. Simpan video ini sebagai pengingat.']) },
   { nama: 'Lima Rukun Islam', isi: b(
-    ['langit', 'malam', 'putra', 'dekat', BIS, 'Lima Rukun Islam', 'Assalamualaikum, teman-teman! Yuk, kita hafalkan lima rukun Islam bersama-sama.'],
+    ['langit', 'malam', 'putra', 'dekat', BIS, 'Lima Rukun Islam', 'Assalamualaikum. Sudah hafal lima rukun Islam? Yuk, kita ulang bersama-sama.'],
     ['masjid', 'fajar', 'tanpa', 'naik', 'الشَّهَادَتَانِ', '1. Syahadat', 'Pertama, syahadat. Kita bersaksi bahwa tiada tuhan selain Allah, dan Nabi Muhammad adalah utusan Allah.'],
     ['sholat', 'siang', 'tanpa', 'dekat', 'الصَّلَاةُ', '2. Sholat', 'Kedua, sholat. Kita mengerjakan sholat wajib lima kali dalam sehari semalam.'],
     ['kampung', 'senja', 'ayah', 'dekat', 'الزَّكَاةُ', '3. Zakat', 'Ketiga, zakat. Di dalam harta kita ada hak orang lain yang membutuhkan.'],
