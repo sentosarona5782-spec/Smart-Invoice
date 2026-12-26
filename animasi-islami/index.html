@@ -33,6 +33,7 @@ header button{background:#ffffff26;color:#fff}
 #waktuTeks{color:#fff;font-size:14px;font-variant-numeric:tabular-nums}
 main{background:var(--panel);overflow-y:auto;padding:16px;border-radius:20px 20px 0 0}
 h2{font-size:19px;margin:0 0 10px;font-weight:600;line-height:1.2}p{margin:0 0 12px;max-width:62ch}
+.mandiri{display:none}[data-mandiri] .mandiri{display:block}[data-mandiri] nav{grid-template-columns:repeat(4,1fr)}[data-mandiri] nav [data-t=cek]{display:none}
 .kartu{border-top:1px solid var(--line);padding:12px 0}.kartu p{margin:4px 0}.kartu a,#t-suara a{color:inherit;overflow-wrap:anywhere}.tanda{font-weight:600}.tanda.ok{color:light-dark(#0c6b3f,#7fe0ae)}.tanda.ragu{color:light-dark(#8a5a00,#ffd27a)}.tanda.tidak{color:var(--acc2)}
 a.tombol{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:#c9402a;color:#fff!important;text-decoration:none;font-weight:600}
 .langkah{background:var(--soft);border-radius:14px;padding:14px;margin-bottom:14px}.langkah input[type=file],.langkah select,.langkah button:not(.utama){background:var(--panel)}
@@ -62,7 +63,7 @@ progress{width:100%;height:14px;accent-color:var(--acc)}
 @media(min-width:680px){#app{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) minmax(320px,44%)}header{grid-column:1/-1}#atas{grid-row:2/4;padding-bottom:16px;grid-template-columns:minmax(0,1fr) 170px}#panggung{height:auto;max-height:100%;width:min(100%,calc((100vh - 84px)*9/16));align-self:start;justify-self:center}main{border-radius:20px 0 0 0}}
 </style></head><body>
 <div id="app">
-<header><h1>Animasi Islami 3D</h1><claude-share style="--claude-color:#fff"></claude-share><button id="urung" disabled>Urungkan</button></header>
+<header><h1>Animasi Islami 3D</h1><claude-share style="--claude-color:#fff"></claude-share><button id="pasang" hidden>Pasang</button><button id="urung" disabled>Urungkan</button></header>
 <section id="atas" aria-label="Pratinjau">
   <div id="panggung"><canvas id="layar" width="540" height="960" role="img" aria-label="Pratinjau video"></canvas><button id="main" aria-label="Putar"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="M5 2l13 8-13 8z"/></svg></button></div>
   <div id="kiri"><ol id="daftar"></ol><button id="tambah" style="background:#ffffff26;color:#fff">Tambah adegan</button><input id="geser" type="range" min="0" max="1000" value="0" aria-label="Posisi video"><div id="waktuTeks"></div></div>
@@ -72,7 +73,8 @@ progress{width:100%;height:14px;accent-color:var(--acc)}
     <label><span>Naskah (baris kosong = adegan baru)</span><textarea id="naskah" rows="6" maxlength="6000" placeholder="Tempel atau tulis cerita Anda di sini."></textarea></label>
     <button id="susun" class="utama">Jadikan adegan</button><p class="kecil" style="margin-top:8px">Kata-kata Anda tidak diubah. Hanya tempat, tokoh, dan judul yang dipilihkan.</p>
     <div id="ai" hidden><hr><h2>Atau buat dari topik</h2><label><span>Topik</span><input id="topik" placeholder="Misalnya: hadis tentang menjaga lisan" maxlength="200"></label><button id="tulis">Tulis cerita</button></div>
-    <hr><h2>Contoh cerita</h2><div id="cerita"></div></section>
+    <hr><h2>Contoh cerita</h2><div id="cerita"></div>
+    <div class="mandiri"><hr><h2>Pasang di layar utama</h2><p>Di Chrome, tekan titik tiga lalu Tambahkan ke layar utama. Setelah itu aplikasi bisa dibuka tanpa internet. Cerita dan video hanya tersimpan di HP ini.</p></div></section>
   <section id="t-cek" hidden><h2>Cek fakta</h2><p id="cekInfo"></p><button id="cek" class="utama">Periksa naskah</button><div id="cekHasil" style="margin-top:14px" aria-live="polite"></div><p class="kecil" style="margin-top:12px">Pemeriksaan ini membantu menemukan kekeliruan, tetapi bukan fatwa. Untuk hukum dan derajat hadis, tanyakan juga kepada ustaz.</p></section>
   <section id="t-adegan"><h2 id="judulAdegan">Adegan</h2>
     <label><span>Judul di layar</span><input id="f-judul" maxlength="60"></label>
@@ -99,10 +101,11 @@ progress{width:100%;height:14px;accent-color:var(--acc)}
     <label class="cek"><input id="f-polos" type="checkbox"><span>Wajah tokoh polos (tanpa mata dan mulut)</span></label>
     <label class="cek"><input id="f-sub" type="checkbox"><span>Tampilkan teks berjalan</span></label>
     <label><span>Nama akun di video (boleh kosong)</span><input id="f-akun" maxlength="40" placeholder="@namaakun"></label>
+    <p class="mandiri kecil">Sebelum membagikan video, cocokkan ayat dan hadis dengan mushaf, sunnah.com, atau ustaz.</p>
     <button id="buat" class="utama">Buat video</button>
     <div id="proses" hidden><p id="prosesTeks" aria-live="polite"></p><progress id="bar" max="1" value="0"></progress><p class="kecil">Biarkan layar tetap menyala dan jangan pindah aplikasi.</p><button id="batal">Batalkan</button></div>
     <p id="galat" class="salah" role="alert" style="margin-top:12px"></p>
-    <div id="hasil" hidden><hr><button id="unduh" class="utama">Simpan ke HP</button><p id="infoHasil" class="kecil" style="margin-top:8px"></p><video id="vid" controls playsinline></video></div></section>
+    <div id="hasil" hidden><hr><div class="baris" style="margin:0"><button id="unduh" class="utama">Simpan ke HP</button><button id="bagi" hidden>Bagikan</button></div><p id="infoHasil" class="kecil" style="margin-top:8px"></p><video id="vid" controls playsinline></video></div></section>
 </main>
 <nav aria-label="Bagian"><button data-t="cerita">Cerita</button><button data-t="adegan">Adegan</button><button data-t="cek">Cek</button><button data-t="suara">Suara</button><button data-t="simpan">Simpan</button></nav>
 </div><div id="kabar" role="status" hidden></div>

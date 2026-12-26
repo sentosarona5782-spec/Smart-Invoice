@@ -15,3 +15,9 @@ memakai konektor ElevenLabs milik pengguna. Tidak ada kunci API di kode ini.
 File MP3 diunduh dari tautan ElevenLabs lalu dipilih di aplikasi, karena halaman tidak boleh mengambil file dari server lain.
 
 Nabi, malaikat, dan sahabat tidak digambarkan sebagai tokoh. Periksa ayat dan hadis sebelum membagikan video.
+
+## Versi mandiri untuk orang lain
+
+`python3 mandiri/bangun.py` membuat versi tanpa akun Claude ke folder `docs/` (jangan ubah `docs/` langsung).
+Bisa dipasang ke layar utama dan dipakai tanpa internet; tidak ada cek fakta dan suara otomatis.
+Untuk GitHub Pages: Settings, Pages, Deploy from a branch, pilih cabang ini dan folder `/docs`.

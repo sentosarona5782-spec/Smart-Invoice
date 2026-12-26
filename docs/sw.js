@@ -1,0 +1,5 @@
+// Menyimpan aplikasi di HP agar bisa dibuka tanpa internet. VERSI dan BERKAS diisi oleh bangun.py.
+const VERSI = 'animasi-islami-54be733343', BERKAS = ["./", "adegan.js", "app.js", "cerita.js", "huruf.css", "huruf/amiri-arabic-700-normal.woff2", "huruf/fredoka-latin-500-normal.woff2", "huruf/fredoka-latin-600-normal.woff2", "huruf/fredoka-latin-700-normal.woff2", "ikon-192.png", "ikon-512.png", "index.html", "lib/mp4-muxer.mjs", "lib/three.module.min.js", "manifest.webmanifest"];
+addEventListener('install', e => e.waitUntil(caches.open(VERSI).then(c => c.addAll(BERKAS.map(b => new Request(b, { cache: 'reload' })))).then(() => skipWaiting())));
+addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('animasi-islami-') && n != VERSI).map(n => caches.delete(n)))).then(() => clients.claim())));
+addEventListener('fetch', e => { if (e.request.method != 'GET' || !e.request.url.startsWith(registration.scope)) return; e.respondWith(caches.open(VERSI).then(c => c.match(e.request, { ignoreSearch: true })).then(r => r || fetch(e.request))); });
